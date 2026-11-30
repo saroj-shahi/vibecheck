@@ -242,17 +242,20 @@ struct NepaliMonthCalendar: View {
                 )
             }
 
-            // 7-column Sun–Sat grid
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
-            LazyVGrid(columns: columns, spacing: 2) {
+            // 7-column Sun–Sat weekday headers (separate from day grid so ForEach IDs never collide)
+            HStack(spacing: 2) {
                 ForEach(Array(weekdays.enumerated()), id: \.offset) { idx, symbol in
                     Text(symbol)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(idx == 6 ? Color.red.opacity(0.85) : .secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 2)
                 }
+            }
+            .padding(.bottom, 2)
 
+            // 7-column Sun–Sat day grid
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+            LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(cells) { cell in
                     let dayStart = cell.adDate.map { calendar.startOfDay(for: $0) }
                     let isToday = dayStart == todayStart

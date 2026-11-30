@@ -839,15 +839,17 @@ struct MonthCalendar: View {
                     Text("W")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
-                        .padding(.bottom, 2)
                 }
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
                     Text(symbol)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 2)
                 }
+            }
+            .padding(.bottom, 2)
+
+            LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(0..<rowCount, id: \.self) { row in
                     if showWeekNumbers {
                         let firstOffset = row * 7 - leading
