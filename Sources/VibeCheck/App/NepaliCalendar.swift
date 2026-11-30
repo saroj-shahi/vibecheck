@@ -296,16 +296,20 @@ enum NepaliCalendarStore {
     }
 
     nonisolated static func loadBundled() -> NepaliCalendarDataset? {
-        let candidates: [URL?] = [
-            Bundle.main.url(forResource: "nepali-calendar", withExtension: "json"),
-            Bundle.module.url(forResource: "nepali-calendar", withExtension: "json"),
-        ]
-        for case let url? in candidates {
-            if let data = try? Data(contentsOf: url),
-               let parsed = try? NepaliCalendarDataset.decode(data) {
-                return parsed
-            }
+        // Check Bundle.main first and return immediately: in the built .app bundle, SwiftPM's
+        // generated `Bundle.module` traps with fatalError because the .bundle isn't copied into Contents/.
+        if let url = Bundle.main.url(forResource: "nepali-calendar", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let parsed = try? NepaliCalendarDataset.decode(data) {
+            return parsed
         }
+        #if SWIFT_PACKAGE
+        if let url = Bundle.module.url(forResource: "nepali-calendar", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let parsed = try? NepaliCalendarDataset.decode(data) {
+            return parsed
+        }
+        #endif
         return nil
     }
 

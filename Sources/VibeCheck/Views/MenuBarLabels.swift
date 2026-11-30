@@ -304,19 +304,23 @@ struct MenuBarLabel: View {
     private var clock: some View {
         let now = ClockTicker.shared.now
         let pinned = settings.clock.menuBarWorldClocks
+        let hasNepaliDate = settings.clock.nepaliCalendarEnabled && settings.clock.nepaliDateInMenuBar
+        let hasClockText = style != .calendarIconOnly
+        let hasTrailingAfterIcon = hasClockText || hasNepaliDate || !pinned.isEmpty
         return HStack(spacing: gap) {
             if style == .iconAndValue {
                 Image(systemName: "clock").font(iconFont)
             } else if style == .calendarIcon || style == .calendarIconOnly {
                 CalendarDayIcon(date: now, style: settings.clock.calendarIconStyle)
+                    .padding(.trailing, hasTrailingAfterIcon ? 5 : 0)
             }
-            if style != .calendarIconOnly {
+            if hasClockText {
                 Text(now, format: settings.clock.formatStyle)
                     .font(.system(size: 13, weight: .medium).monospacedDigit())
                     .lineLimit(1)
                     .frame(width: settings.clock.textWidth, alignment: .center)
             }
-            if settings.clock.nepaliCalendarEnabled && settings.clock.nepaliDateInMenuBar,
+            if hasNepaliDate,
                let bsToday = NepaliCalendar.from(adDate: now) {
                 Text(bsToday.menuBarLabel(script: settings.clock.nepaliScript,
                                           includeYear: settings.clock.nepaliShowYearInMenuBar))
