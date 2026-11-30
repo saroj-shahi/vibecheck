@@ -3,7 +3,7 @@ import SwiftUI
 /// One dismissible line on the deck home, shown once per app version (stored by CFBundleShortVersionString).
 enum DeckHint {
     static let seenKey = "deckHintSeenVersion"
-    static var text: String { String(localized: "New in 1.10: Date & Time calendar events and meeting alerts, redesigned searchable Settings, and interactive chart scrubbing.") }
+    static var text: String { String(localized: "New in 1.11: offline Nepali Calendar (Bikram Sambat) with holidays, BS ⇄ AD converter, and unified BS/AD calendar grid.") }
 
     static var currentVersion: String? {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String

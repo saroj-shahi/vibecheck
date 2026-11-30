@@ -187,8 +187,29 @@ Turn any module on or off in Settings (fresh installs start with **CPU, Memory, 
 | **Battery** | icon + % | state, time left, live power & charger wattage, health, cycle count, 90-day charge & max-capacity history, **energy used today / yesterday by app** (with AI CLI logos), Bluetooth accessory batteries |
 | **Agents** | agent logo + tokens or limits | tokens today, hoverable 24h/7d bars, active sessions, live pace & run-out forecast, busiest projects & models |
 | **Weather** | condition + temperature | current, next 12 hours, 7-day forecast ([Open-Meteo](https://open-meteo.com/); city search, no Location access) |
-| **Date & Time** | time or mini calendar | date, world clocks with day/night and UTC offset, opt-in Apple Calendar events, video call join links, meeting alerts, and hourly chime |
+| **Date & Time** | time, mini calendar, or BS date | unified BS/AD month grid with faded adjacent days, optional **Nepali Calendar (Bikram Sambat)** with Nepal holidays & BS ⇄ AD converter, world clocks with day/night and UTC offset, opt-in Apple Calendar events, video call join links, meeting alerts, and hourly chime |
 | **To-do** | checkmark + open count | synced with your chosen Apple Reminders list (add, complete, delete, due dates, Completed section); asks for Reminders access only when enabled |
+
+### Date & Time & Nepali Calendar (BS)
+
+VibeCheck's **Date & Time** module includes an optional, offline-first **Nepali Calendar (Bikram Sambat)** right alongside the Gregorian calendar, world clocks, Apple Calendar events, and meeting alerts.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/nepali-calendar.png" alt="Nepali Calendar in Devanagari: Kartik 2083 with AD sub-dates, red Saturdays and Nepal public holidays, faded overflow days, and festival countdowns" width="300"><br><sub><strong>Bikram Sambat (Devanagari):</strong> dual BS/AD dates, red Saturdays &amp; Nepal holidays, countdowns</sub></td>
+    <td align="center"><img src="docs/screenshots/nepali-calendar-converter.png" alt="Nepali Calendar in English script with inline AD to BS and BS to AD date converter" width="300"><br><sub><strong>English script &amp; Date Converter:</strong> instant offline BS ⇄ AD conversion with one-click copy</sub></td>
+  </tr>
+</table>
+
+- **Unified BS & AD calendars:** Switch between **BS** and **AD** inside the Date & Time popover, toggle **Devanagari** (`ने`) or **English** (`EN`) script, and view faded previous/next month dates in the same grid.
+- **Menu bar BS date & year options:** Optionally show the BS date (`१४ मंसिर` / `14 Mangsir`) beside your menu bar clock, with independent **Show year** toggles for both AD and BS.
+- **Nepal holidays & inline converter:** Highlights Saturdays and official Nepal public holidays in red, lists the month's festivals with countdowns, and includes an inline **BS ⇄ AD Date Converter** with copy buttons.
+- **Offline-first Panchanga updates:** Bundled in [`Sources/VibeCheck/Resources/nepali-calendar.json`](Sources/VibeCheck/Resources/nepali-calendar.json) so everything works offline. When both Nepali Calendar and app update checks are enabled, VibeCheck checks GitHub at most once a week (or on demand via **Settings → Date & Time → Check Now**) so newly finalized BS years arrive without needing an app release.
+
+> **Nepali Calendar limitations:**
+> - **Date range:** Supports **BS 2000–2099** (1943–2043 AD). Month lengths are finalized through **BS 2084**; years **BS 2085–2099** use projected lengths and may shift by ±1 day once officially gazetted by the Nepal Panchanga Nirnayak Samiti.
+> - **Holidays & festivals:** Fixed solar Nepal holidays repeat for all years; lunar festivals (Dashain, Tihar, Shivaratri, Holi, Lhosar, etc.) are currently populated for **BS 2081–2084** and expand as new Panchanga data is published.
+> - **Not included:** Daily *tithi* / *panchanga* details and moon-sighting holidays (such as Eid) are not currently included.
 
 ### AI agents
 
@@ -355,7 +376,7 @@ No. Token counts and sessions are read strictly from local files on your Mac and
 
 ## Privacy
 
-Everything stays on your Mac. VibeCheck has no account, no analytics, and no backend server. The only network calls are Weather (Open-Meteo, coordinates of the city you pick), the optional daily update check (GitHub Releases), and public IP lookup (`api.ipify.org`) only if you turn it on. Full details in [PRIVACY.md](PRIVACY.md).
+Everything stays on your Mac. VibeCheck has no account, no analytics, and no backend server. The only network calls are Weather (Open-Meteo, coordinates of the city you pick), the optional daily update check (GitHub Releases) and weekly Nepali Calendar JSON check (only when both Nepali Calendar and update checks are enabled), and public IP lookup (`api.ipify.org`) only if you turn it on. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Develop
 

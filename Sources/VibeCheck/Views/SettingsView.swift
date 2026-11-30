@@ -1198,7 +1198,7 @@ private struct AboutSettings: View {
     }
 
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.10"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.11"
     }
 
     @ViewBuilder private var updateStatus: some View {
