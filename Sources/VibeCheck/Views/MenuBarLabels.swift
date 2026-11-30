@@ -316,6 +316,13 @@ struct MenuBarLabel: View {
                     .lineLimit(1)
                     .frame(width: settings.clock.textWidth, alignment: .center)
             }
+            if settings.clock.nepaliCalendarEnabled && settings.clock.nepaliDateInMenuBar,
+               let bsToday = NepaliCalendar.from(adDate: now) {
+                Text(bsToday.menuBarLabel(script: settings.clock.nepaliScript))
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .lineLimit(1)
+                    .frame(width: settings.clock.nepaliDateWidth, alignment: .center)
+            }
             if !pinned.isEmpty {
                 ForEach(pinned) { world in
                     Text("\(world.menuBarTag) \(world.formattedTime(at: now))")

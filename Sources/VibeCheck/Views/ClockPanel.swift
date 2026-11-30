@@ -14,6 +14,13 @@ struct ClockPanel: View {
     @State private var hoveredEventID: String?
     @State private var expandedEventID: String?
     @State private var compactClocks = false
+    /// Active calendar view mode when Nepali Calendar is enabled.
+    @State private var showingNepaliCalendar = false
+    @State private var showDateConverter = false
+    @State private var viewedBSMonth: BSDate = {
+        let bs = NepaliCalendar.from(adDate: Date()) ?? BSDate(year: 2083, month: 1, day: 1)
+        return BSDate(year: bs.year, month: bs.month, day: 1)
+    }()
     /// Measured section heights so DeckRoot still knows the natural total height when auto-sizing.
     @State private var topHeight: CGFloat = 0
     @State private var agendaHeaderHeight: CGFloat = 0
@@ -24,6 +31,13 @@ struct ClockPanel: View {
         let now = ticker.now
         let displayDate = TimeTravel.targetDate(from: now, offsetMinutes: travelMinutes)
         let calEnabled = settings.clock.showCalendarEvents
+        let nepaliEnabled = settings.clock.nepaliCalendarEnabled
+        let nepaliActive = nepaliEnabled && showingNepaliCalendar
+        let showNepaliHolidaysSection = nepaliActive && settings.clock.showNepaliHolidays
+        let monthHolidays: [ResolvedNepaliHoliday] = showNepaliHolidaysSection
+            ? NepaliHolidays.eventsInMonth(year: viewedBSMonth.year, month: viewedBSMonth.month)
+            : []
+        let hasMiddleSection = calEnabled || showNepaliHolidaysSection
         let visibleEvents: [CalendarEvent] = calEnabled && calendarStore.access == .granted
             ? CalendarLogic.filter(calendarStore.events,
                                    hiddenCalendarIDs: settings.clock.hiddenCalendarIDs,
@@ -43,45 +57,101 @@ struct ClockPanel: View {
 
         // Natural total height for auto-sizing the panel when no custom height is set.
         let naturalTotal = topHeight
-            + (calEnabled ? agendaHeaderHeight + agendaBodyHeight + 20 : 0)
+            + (hasMiddleSection ? agendaHeaderHeight + agendaBodyHeight + 20 : 0)
             + bottomHeight
             + (showsBack ? 12 : 28)
 
         VStack(alignment: .leading, spacing: 0) {
-            // Pinned top: optional standalone header + sticky Month Calendar.
-            VStack(alignment: .leading, spacing: 12) {
+            // Pinned top: optional standalone header + sticky Month Calendar (+ optional BS/AD bar & Converter).
+            VStack(alignment: .leading, spacing: 10) {
                 if !showsBack { PanelHeader(module: .clock) }
-                MonthCalendar(today: now,
-                              showWeekNumbers: settings.clock.showWeekNumbersInCalendar,
-                              selectedDate: $selectedDate,
-                              eventDots: dots,
-                              highlightedDays: hoveredDays,
-                              onMonthChange: { month in
-                                  if settings.clock.showCalendarEvents {
-                                      calendarStore.ensureMonthLoaded(month)
-                                  }
-                              })
+
+                if nepaliEnabled {
+                    nepaliToolbar(now: now)
+                }
+
+                if nepaliActive {
+                    NepaliMonthCalendar(
+                        today: now,
+                        script: settings.clock.nepaliScript,
+                        showHolidays: settings.clock.showNepaliHolidays,
+                        selectedDate: $selectedDate,
+                        viewedMonth: $viewedBSMonth,
+                        eventDots: dots,
+                        highlightedDays: hoveredDays,
+                        onMonthChange: { month in
+                            if settings.clock.showCalendarEvents {
+                                calendarStore.ensureMonthLoaded(month)
+                            }
+                        }
+                    )
+                } else {
+                    MonthCalendar(today: now,
+                                  showWeekNumbers: settings.clock.showWeekNumbersInCalendar,
+                                  selectedDate: $selectedDate,
+                                  eventDots: dots,
+                                  highlightedDays: hoveredDays,
+                                  onMonthChange: { month in
+                                      if settings.clock.showCalendarEvents {
+                                          calendarStore.ensureMonthLoaded(month)
+                                      }
+                                  })
+                }
+
+                if nepaliEnabled && showDateConverter {
+                    NepaliDateConverterView(today: now, script: settings.clock.nepaliScript) {
+                        withAnimation(.easeOut(duration: 0.15)) { showDateConverter = false }
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, showsBack ? 0 : 16)
             .padding(.bottom, 10)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
 
-            // Middle: ONLY the events section scrolls while the calendar stays pinned above.
-            if calEnabled {
+            // Middle: ONLY the events / Nepali holidays section scrolls while the calendar stays pinned above.
+            if hasMiddleSection {
                 Divider().padding(.horizontal, 16)
 
-                calendarAgendaHeader(now: now, events: visibleEvents)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 6)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { agendaHeaderHeight = $0 }
+                if calEnabled {
+                    calendarAgendaHeader(now: now, events: visibleEvents)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .padding(.bottom, 6)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { agendaHeaderHeight = $0 }
+                } else {
+                    nepaliHolidaysHeader(count: monthHolidays.count)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .padding(.bottom, 6)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { agendaHeaderHeight = $0 }
+                }
 
                 ScrollView(.vertical) {
-                    calendarAgendaBody(now: now, events: visibleEvents)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { agendaBodyHeight = $0 }
+                    VStack(alignment: .leading, spacing: 10) {
+                        if showNepaliHolidaysSection {
+                            if calEnabled {
+                                nepaliHolidaysHeader(count: monthHolidays.count)
+                            }
+                            NepaliHolidaysListView(
+                                items: monthHolidays,
+                                today: now,
+                                script: settings.clock.nepaliScript,
+                                onSelectDate: { day in
+                                    selectedDate = day
+                                }
+                            )
+                            if calEnabled {
+                                Divider()
+                            }
+                        }
+                        if calEnabled {
+                            calendarAgendaBody(now: now, events: visibleEvents)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { agendaBodyHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.automatic)
@@ -124,6 +194,10 @@ struct ClockPanel: View {
         .preference(key: DeckHeightKey.self, value: naturalTotal)
         .onAppear {
             settings.clock.isPanelOpen = true
+            showingNepaliCalendar = settings.clock.nepaliCalendarEnabled && settings.clock.nepaliCalendarDefaultView
+            if let bs = NepaliCalendar.from(adDate: ticker.now) {
+                viewedBSMonth = BSDate(year: bs.year, month: bs.month, day: 1)
+            }
             if settings.clock.showCalendarEvents {
                 calendarStore.activate(requestAccess: false)
             }
@@ -135,6 +209,83 @@ struct ClockPanel: View {
             settings.clock.isPanelOpen = false
             travelMinutes = 0
             hoveredEventID = nil
+            showDateConverter = false
+        }
+        .onChange(of: settings.clock.nepaliCalendarEnabled) { _, enabled in
+            if enabled {
+                showingNepaliCalendar = settings.clock.nepaliCalendarDefaultView
+            } else {
+                showingNepaliCalendar = false
+                showDateConverter = false
+            }
+        }
+    }
+
+    // MARK: - Nepali Calendar Toolbar & Header
+
+    private func nepaliToolbar(now: Date) -> some View {
+        HStack(spacing: 6) {
+            Picker("Calendar system", selection: $showingNepaliCalendar) {
+                Text("BS").tag(true)
+                Text("AD").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(width: 78)
+
+            if showingNepaliCalendar {
+                Button {
+                    settings.clock.nepaliScript = settings.clock.nepaliScript == .devanagari ? .english : .devanagari
+                } label: {
+                    Text(settings.clock.nepaliScript.shortBadge)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.quaternary.opacity(0.7)))
+                }
+                .buttonStyle(.plain)
+                .help("Switch between Devanagari and English script")
+            }
+
+            Spacer()
+
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    showDateConverter.toggle()
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                    Text("Convert")
+                        .font(.caption2.weight(.medium))
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(showDateConverter ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12))
+                )
+                .foregroundStyle(showDateConverter ? Color.accentColor : .secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Convert dates between BS and AD")
+        }
+    }
+
+    private func nepaliHolidaysHeader(count: Int) -> some View {
+        HStack(spacing: 6) {
+            SectionTitle(text: settings.clock.nepaliScript == .devanagari ? "चाडपर्व र बिदा" : "Nepal Holidays")
+            if count > 0 {
+                Text(NepaliCalendar.formatNumber(count, script: settings.clock.nepaliScript))
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(.quaternary))
+            }
+            Spacer()
         }
     }
 

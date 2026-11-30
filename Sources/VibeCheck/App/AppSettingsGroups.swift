@@ -100,6 +100,26 @@ final class ClockGroup {
     var showWeekNumbersInCalendar: Bool {
         didSet { writer.save(showWeekNumbersInCalendar, "clockShowWeekNumbersInCalendar", structural: false) }
     }
+    /// Enable Bikram Sambat (Nepali Calendar) support in Date & Time.
+    var nepaliCalendarEnabled: Bool {
+        didSet { writer.save(nepaliCalendarEnabled, "clockNepaliCalendarEnabled", structural: true) }
+    }
+    /// Open the Date & Time calendar in BS view by default when Nepali Calendar is enabled.
+    var nepaliCalendarDefaultView: Bool {
+        didSet { writer.save(nepaliCalendarDefaultView, "clockNepaliCalendarDefaultView", structural: false) }
+    }
+    /// Script for BS dates, headers, and Nepal holiday names (Devanagari or English).
+    var nepaliScript: NepaliScript {
+        didSet { writer.save(nepaliScript.rawValue, "clockNepaliScript", structural: true) }
+    }
+    /// Show the compact BS date badge (e.g. `१४ मंसिर` / `14 Mangsir`) beside the Date & Time menu bar item.
+    var nepaliDateInMenuBar: Bool {
+        didSet { writer.save(nepaliDateInMenuBar, "clockNepaliDateInMenuBar", structural: true) }
+    }
+    /// Highlight Nepal public holidays in red and show upcoming festivals/holidays.
+    var showNepaliHolidays: Bool {
+        didSet { writer.save(showNepaliHolidays, "clockShowNepaliHolidays", structural: false) }
+    }
     /// What the menu bar calendar icon shows (date, weekday & date, week & date, or week number).
     var calendarIconStyle: CalendarIconStyle {
         didSet { writer.save(calendarIconStyle.rawValue, "clockCalendarIconStyle", structural: true) }
@@ -241,6 +261,11 @@ final class ClockGroup {
         showSeconds = defaults.bool(forKey: "clockShowSeconds")
         showWeekNumberInMenuBar = defaults.bool(forKey: "clockShowWeekNumberInMenuBar")
         showWeekNumbersInCalendar = defaults.bool(forKey: "clockShowWeekNumbersInCalendar")
+        nepaliCalendarEnabled = defaults.bool(forKey: "clockNepaliCalendarEnabled")
+        nepaliCalendarDefaultView = defaults.object(forKey: "clockNepaliCalendarDefaultView") as? Bool ?? true
+        nepaliScript = defaults.string(forKey: "clockNepaliScript").flatMap(NepaliScript.init(rawValue:)) ?? .devanagari
+        nepaliDateInMenuBar = defaults.bool(forKey: "clockNepaliDateInMenuBar")
+        showNepaliHolidays = defaults.object(forKey: "clockShowNepaliHolidays") as? Bool ?? true
         calendarIconStyle = defaults.string(forKey: "clockCalendarIconStyle").flatMap(CalendarIconStyle.init(rawValue:)) ?? .day
         let savedPanelH = defaults.double(forKey: "clockPanelHeight")
         panelHeight = savedPanelH > 0 ? min(max(savedPanelH, 260), 1400) : 0
@@ -302,6 +327,17 @@ final class ClockGroup {
         let sample = "\(clock.menuBarTag) \(clock.formattedTime(at: widest))"
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         return ceil((sample as NSString).size(withAttributes: [.font: font]).width) + 2
+    }
+
+    /// Fixed width that fits the widest BS date in the active script (`३२ कार्तिक` / `32 Shrawan`), so the menu bar never jiggles.
+    var nepaliDateWidth: CGFloat {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        let months = nepaliScript == .devanagari ? NepaliCalendar.devanagariMonths : NepaliCalendar.englishMonths
+        let daySample = NepaliCalendar.formatNumber(32, script: nepaliScript)
+        let maxW = months.map { month in
+            ceil(("\(daySample) \(month)" as NSString).size(withAttributes: [.font: font]).width)
+        }.max() ?? 64
+        return maxW + 4
     }
 }
 

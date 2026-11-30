@@ -447,6 +447,32 @@ private struct ClockSections: View {
             }
 
             Section {
+                Toggle("Enable Nepali Calendar (Bikram Sambat)", isOn: $settings.clock.nepaliCalendarEnabled)
+                    .settingsAnchor("clock.nepali")
+                if settings.clock.nepaliCalendarEnabled {
+                    Picker("Script", selection: $settings.clock.nepaliScript) {
+                        ForEach(NepaliScript.allCases) { script in
+                            Text(script.title).tag(script)
+                        }
+                    }
+                    Toggle("Open calendar in BS view by default", isOn: $settings.clock.nepaliCalendarDefaultView)
+                    Toggle("Show BS date in menu bar", isOn: $settings.clock.nepaliDateInMenuBar)
+                    if settings.clock.nepaliDateInMenuBar, let todayBS = NepaliCalendar.from(adDate: Date()) {
+                        LabeledContent("Menu bar preview") {
+                            Text(todayBS.menuBarLabel(script: settings.clock.nepaliScript))
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle("Highlight Nepal public holidays & festivals", isOn: $settings.clock.showNepaliHolidays)
+                }
+            } header: {
+                Text("Nepali Calendar (BS)")
+            } footer: {
+                Text("Adds an offline Bikram Sambat calendar (BS 2000–2099) with AD sub-dates, Saturday & Nepal holiday highlights, festival countdowns, and a BS ⇄ AD date converter inside Date & Time.").settingsFooter()
+            }
+
+            Section {
                 if settings.clock.worldClocks.isEmpty {
                     Text("No world clocks yet.").foregroundStyle(.secondary)
                 }
