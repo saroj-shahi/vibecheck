@@ -1,8 +1,146 @@
 import AppKit
 import SwiftUI
 
-/// Bikram Sambat month grid with AD sub-dates, Saturday & Nepal public holiday highlighting,
-/// Apple Calendar event dots, and day selection.
+/// Shared capsule `< | >` month-navigation control used by both BS and AD calendars.
+struct CalendarNavPill: View {
+    var onPrevious: (_ stepYears: Bool) -> Void
+    var onNext: (_ stepYears: Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                onPrevious(NSEvent.modifierFlags.contains(.option))
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Previous month (⌥-click for previous year)")
+
+            Rectangle()
+                .fill(.primary.opacity(0.14))
+                .frame(width: 1, height: 12)
+
+            Button {
+                onNext(NSEvent.modifierFlags.contains(.option))
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Next month (⌥-click for next year)")
+        }
+        .background(
+            Capsule()
+                .fill(.primary.opacity(0.06))
+                .overlay(Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 0.75))
+        )
+    }
+}
+
+/// Shared calendar cell used by both BS and AD grids so both calendars have identical
+/// typography, proportions, subtle grid framing, and faded overflow-day styling.
+struct UnifiedCalendarCell: View {
+    let primaryLabel: String
+    var secondaryLabel: String? = nil
+    let isCurrentMonth: Bool
+    let isToday: Bool
+    let isSelected: Bool
+    let isHighlighted: Bool
+    let isRedDay: Bool
+    let isWeekendDimmed: Bool
+    let dots: [Color]
+    let tooltip: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: 1) {
+                Text(primaryLabel)
+                    .font(.system(size: 15, weight: isToday || isSelected ? .semibold : .medium).monospacedDigit())
+                    .foregroundStyle(primaryColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                if secondaryLabel != nil || !dots.isEmpty {
+                    HStack(spacing: 2) {
+                        if let secondaryLabel {
+                            Text(secondaryLabel)
+                                .font(.system(size: 9, weight: .regular).monospacedDigit())
+                                .foregroundStyle(secondaryColor)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if !dots.isEmpty {
+                            HStack(spacing: 2) {
+                                ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in
+                                    Circle()
+                                        .fill(isToday ? Color.white.opacity(0.92) : color.opacity(isCurrentMonth ? 1 : 0.45))
+                                        .frame(width: 4, height: 4)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(height: 11)
+                }
+            }
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .background {
+                if isToday {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.accentColor)
+                } else if isSelected {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1)
+                        )
+                } else if isHighlighted {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.11))
+                } else {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(.primary.opacity(0.05), lineWidth: 0.5)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .help(tooltip)
+        .accessibilityLabel(tooltip)
+    }
+
+    private var primaryColor: Color {
+        if isToday { return .white }
+        if !isCurrentMonth {
+            return isRedDay ? Color.red.opacity(0.35) : Color.secondary.opacity(0.38)
+        }
+        if isSelected { return Color.accentColor }
+        if isRedDay { return Color.red.opacity(0.92) }
+        if isWeekendDimmed { return Color.secondary }
+        return Color.primary
+    }
+
+    private var secondaryColor: Color {
+        if isToday { return .white.opacity(0.85) }
+        if !isCurrentMonth {
+            return isRedDay ? Color.red.opacity(0.28) : Color.secondary.opacity(0.32)
+        }
+        if isRedDay { return Color.red.opacity(0.65) }
+        return Color.secondary.opacity(0.75)
+    }
+}
+
+/// Bikram Sambat month grid with AD sub-dates, faded adjacent-month dates,
+/// Saturday & Nepal public holiday highlighting, Apple Calendar event dots, and day selection.
 struct NepaliMonthCalendar: View {
     let today: Date
     let script: NepaliScript
@@ -23,28 +161,64 @@ struct NepaliMonthCalendar: View {
         viewedMonth.year == todayBS.year && viewedMonth.month == todayBS.month
     }
 
-    var body: some View {
+    private struct GridCell: Identifiable {
+        let id: Int
+        let bsDate: BSDate
+        let adDate: Date?
+        let isCurrentMonth: Bool
+        let isSaturday: Bool
+    }
+
+    private func buildCells() -> [GridCell] {
         let dayCount = NepaliCalendar.daysInMonth(year: viewedMonth.year, month: viewedMonth.month)
-        let leading = NepaliCalendar.firstWeekdayOfMonth(year: viewedMonth.year, month: viewedMonth.month, calendar: calendar) - 1 // 0 = Sun ... 6 = Sat
-        let totalCells = leading + dayCount
-        let rowCount = (totalCells + 6) / 7
+        let leading = NepaliCalendar.firstWeekdayOfMonth(year: viewedMonth.year, month: viewedMonth.month, calendar: calendar) - 1
+        let totalCells = ((leading + dayCount + 6) / 7) * 7
+
+        let prevMonth = viewedMonth.addingMonths(-1)
+        let prevMonthDays = NepaliCalendar.daysInMonth(year: prevMonth.year, month: prevMonth.month)
+        let nextMonth = viewedMonth.addingMonths(1)
+
+        var cells: [GridCell] = []
+        cells.reserveCapacity(totalCells)
+
+        for index in 0..<totalCells {
+            let dayOffset = index - leading + 1
+            let isSaturday = (index % 7) == 6
+            if dayOffset < 1 {
+                let d = max(1, prevMonthDays + dayOffset)
+                let bs = BSDate(year: prevMonth.year, month: prevMonth.month, day: d)
+                cells.append(GridCell(id: index, bsDate: bs, adDate: NepaliCalendar.toADDate(bs, calendar: calendar), isCurrentMonth: false, isSaturday: isSaturday))
+            } else if dayOffset > dayCount {
+                let d = dayOffset - dayCount
+                let bs = BSDate(year: nextMonth.year, month: nextMonth.month, day: d)
+                cells.append(GridCell(id: index, bsDate: bs, adDate: NepaliCalendar.toADDate(bs, calendar: calendar), isCurrentMonth: false, isSaturday: isSaturday))
+            } else {
+                let bs = BSDate(year: viewedMonth.year, month: viewedMonth.month, day: dayOffset)
+                cells.append(GridCell(id: index, bsDate: bs, adDate: NepaliCalendar.toADDate(bs, calendar: calendar), isCurrentMonth: true, isSaturday: isSaturday))
+            }
+        }
+        return cells
+    }
+
+    var body: some View {
+        let cells = buildCells()
         let todayStart = calendar.startOfDay(for: today)
         let selectedStart = selectedDate.map { calendar.startOfDay(for: $0) }
         let adRange = NepaliCalendar.adMonthRangeTitle(bsYear: viewedMonth.year, bsMonth: viewedMonth.month, calendar: calendar)
         let weekdays = NepaliCalendar.weekdayShortNames(script: script)
 
-        VStack(spacing: 6) {
-            // Header: BS Month Year + AD Range on left, navigation arrows on right
-            HStack(alignment: .center, spacing: 6) {
+        VStack(spacing: 8) {
+            // Header: Bold BS Month Year + AD Range on left, Today + capsule nav pill on right
+            HStack(alignment: .center, spacing: 8) {
                 Button {
                     jumpToToday()
                 } label: {
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(viewedMonth.monthYearTitle(script: script))
-                            .font(.callout.weight(.semibold))
+                            .font(.system(size: 16, weight: .bold))
                         if !adRange.isEmpty {
                             Text(adRange)
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -58,114 +232,66 @@ struct NepaliMonthCalendar: View {
                     Button(script == .devanagari ? "आज" : "Today") {
                         jumpToToday()
                     }
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(.borderless)
                 }
 
-                Button {
-                    let step = NSEvent.modifierFlags.contains(.option) ? 12 : 1
-                    viewedMonth = viewedMonth.addingMonths(-step)
-                } label: { Image(systemName: "chevron.left") }
-                    .help("Previous month (⌥-click for previous year)")
-
-                Button {
-                    let step = NSEvent.modifierFlags.contains(.option) ? 12 : 1
-                    viewedMonth = viewedMonth.addingMonths(step)
-                } label: { Image(systemName: "chevron.right") }
-                    .help("Next month (⌥-click for next year)")
+                CalendarNavPill(
+                    onPrevious: { stepYears in viewedMonth = viewedMonth.addingMonths(stepYears ? -12 : -1) },
+                    onNext: { stepYears in viewedMonth = viewedMonth.addingMonths(stepYears ? 12 : 1) }
+                )
             }
-            .buttonStyle(.borderless)
 
             // 7-column Sun–Sat grid
             let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
-            LazyVGrid(columns: columns, spacing: 3) {
+            LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(Array(weekdays.enumerated()), id: \.offset) { idx, symbol in
                     Text(symbol)
-                        .font(.system(size: script == .devanagari ? 10 : 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(idx == 6 ? Color.red.opacity(0.85) : .secondary)
-                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 2)
                 }
 
-                ForEach(0..<(rowCount * 7), id: \.self) { index in
-                    let day = index - leading + 1
-                    if day >= 1 && day <= dayCount {
-                        let bs = BSDate(year: viewedMonth.year, month: viewedMonth.month, day: day)
-                        let ad = NepaliCalendar.toADDate(bs, calendar: calendar)
-                        let dayStart = ad.map { calendar.startOfDay(for: $0) }
-                        let isToday = dayStart == todayStart
-                        let isSelected = selectedStart != nil && dayStart == selectedStart
-                        let isHighlighted = dayStart.map { highlightedDays.contains($0) } ?? false
-                        let isSaturday = (index % 7) == 6
-                        let holidays = showHolidays ? NepaliHolidays.events(for: bs) : []
-                        let isPublicHoliday = holidays.contains(where: \.isPublicHoliday)
-                        let isRedDay = isSaturday || isPublicHoliday
-                        let adDayNum = ad.map { calendar.component(.day, from: $0) }
-                        let dots = dayStart.flatMap { eventDots[$0] } ?? []
+                ForEach(cells) { cell in
+                    let dayStart = cell.adDate.map { calendar.startOfDay(for: $0) }
+                    let isToday = dayStart == todayStart
+                    let isSelected = selectedStart != nil && dayStart == selectedStart
+                    let isHighlighted = dayStart.map { highlightedDays.contains($0) } ?? false
+                    let holidays = showHolidays ? NepaliHolidays.events(for: cell.bsDate) : []
+                    let isPublicHoliday = holidays.contains(where: \.isPublicHoliday)
+                    let isRedDay = cell.isSaturday || isPublicHoliday
+                    let adDayStr = cell.adDate.map { "\(calendar.component(.day, from: $0))" }
 
-                        Button {
-                            guard let dayStart else { return }
-                            selectedDate = (selectedStart == dayStart) ? nil : dayStart
-                        } label: {
-                            VStack(spacing: 1) {
-                                Text(NepaliCalendar.formatNumber(day, script: script))
-                                    .font(.system(size: 12, weight: isToday || isSelected ? .semibold : .regular).monospacedDigit())
-                                    .foregroundStyle(
-                                        isToday ? Color.white
-                                        : isSelected ? Color.accentColor
-                                        : isRedDay ? Color.red.opacity(0.9)
-                                        : Color.primary
-                                    )
-                                    .lineLimit(1)
-
-                                HStack(spacing: 2) {
-                                    if let adDayNum {
-                                        Text("\(adDayNum)")
-                                            .font(.system(size: 8).monospacedDigit())
-                                            .foregroundStyle(
-                                                isToday ? Color.white.opacity(0.8)
-                                                : isRedDay ? Color.red.opacity(0.6)
-                                                : Color.secondary.opacity(0.75)
-                                            )
-                                    }
-                                    if !holidays.isEmpty || !dots.isEmpty {
-                                        HStack(spacing: 1.5) {
-                                            if !holidays.isEmpty {
-                                                Circle()
-                                                    .fill(isToday ? Color.white.opacity(0.95) : (isPublicHoliday ? Color.red : Color.orange))
-                                                    .frame(width: 3.5, height: 3.5)
-                                            }
-                                            ForEach(Array(dots.prefix(holidays.isEmpty ? 3 : 2).enumerated()), id: \.offset) { _, color in
-                                                Circle()
-                                                    .fill(isToday ? Color.white.opacity(0.9) : color)
-                                                    .frame(width: 3.5, height: 3.5)
-                                            }
-                                        }
-                                    }
-                                }
-                                .frame(height: 9)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 30)
-                            .background {
-                                if isToday {
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor)
-                                } else if isSelected {
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(Color.accentColor.opacity(0.16))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1)
-                                        )
-                                } else if isHighlighted {
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(Color.accentColor.opacity(0.12))
-                                }
-                            }
+                    var cellDots: [Color] = []
+                    let _ = {
+                        if !holidays.isEmpty {
+                            cellDots.append(isPublicHoliday ? .red : .orange)
                         }
-                        .buttonStyle(.plain)
-                        .help(dayTooltip(bs: bs, ad: ad, holidays: holidays))
-                        .accessibilityLabel(dayTooltip(bs: bs, ad: ad, holidays: holidays))
-                    } else {
-                        Color.clear.frame(height: 30)
+                        if let dayStart, let evDots = eventDots[dayStart] {
+                            cellDots.append(contentsOf: evDots)
+                        }
+                    }()
+
+                    UnifiedCalendarCell(
+                        primaryLabel: NepaliCalendar.formatNumber(cell.bsDate.day, script: script),
+                        secondaryLabel: adDayStr,
+                        isCurrentMonth: cell.isCurrentMonth,
+                        isToday: isToday,
+                        isSelected: isSelected,
+                        isHighlighted: isHighlighted,
+                        isRedDay: isRedDay,
+                        isWeekendDimmed: false,
+                        dots: cellDots,
+                        tooltip: dayTooltip(bs: cell.bsDate, ad: cell.adDate, holidays: holidays)
+                    ) {
+                        guard let dayStart else { return }
+                        if !cell.isCurrentMonth {
+                            viewedMonth = BSDate(year: cell.bsDate.year, month: cell.bsDate.month, day: 1)
+                            selectedDate = dayStart
+                        } else {
+                            selectedDate = (selectedStart == dayStart) ? nil : dayStart
+                        }
                     }
                 }
             }

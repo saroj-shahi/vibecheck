@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import os
 
 /// Script used to render Bikram Sambat dates, month headers, and Nepal holiday names.
 enum NepaliScript: String, CaseIterable, Identifiable, Codable, Sendable {
@@ -38,11 +40,13 @@ struct BSDate: Equatable, Hashable, Comparable, Sendable {
 
     /// Returns the first day of the month shifted by `offset` months, clamped to the supported BS range.
     nonisolated func addingMonths(_ offset: Int) -> BSDate {
-        let total = (year - NepaliCalendar.minYear) * 12 + (month - 1) + offset
-        let maxTotal = (NepaliCalendar.maxYear - NepaliCalendar.minYear) * 12 + 11
+        let minY = NepaliCalendar.minYear
+        let maxY = NepaliCalendar.maxYear
+        let total = (year - minY) * 12 + (month - 1) + offset
+        let maxTotal = (maxY - minY) * 12 + 11
         let clamped = min(max(total, 0), maxTotal)
         return BSDate(
-            year: NepaliCalendar.minYear + clamped / 12,
+            year: minY + clamped / 12,
             month: (clamped % 12) + 1,
             day: 1
         )
@@ -61,10 +65,14 @@ struct BSDate: Equatable, Hashable, Comparable, Sendable {
         NepaliCalendar.toADDate(self, calendar: calendar)
     }
 
-    /// Compact menu bar label, e.g. `१४ मंसिर` or `14 Mangsir`.
-    nonisolated func menuBarLabel(script: NepaliScript) -> String {
+    /// Compact menu bar label, e.g. `१४ मंसिर` / `14 Mangsir` or with year `१४ मंसिर २०८३` / `14 Mangsir 2083`.
+    nonisolated func menuBarLabel(script: NepaliScript, includeYear: Bool = false) -> String {
         let dayStr = NepaliCalendar.formatNumber(day, script: script)
         let monthStr = NepaliCalendar.monthName(month, script: script)
+        if includeYear {
+            let yearStr = NepaliCalendar.formatNumber(year, script: script)
+            return "\(dayStr) \(monthStr) \(yearStr)"
+        }
         return "\(dayStr) \(monthStr)"
     }
 
@@ -92,143 +100,347 @@ struct BSDate: Equatable, Hashable, Comparable, Sendable {
     }
 }
 
-/// Pure, offline Bikram Sambat (BS) ⇄ Gregorian (AD) conversion engine covering BS 2000–2099 (1943–2043 AD).
+// MARK: - Nepal Public Holidays & Festivals Model
+
+struct NepaliHoliday: Identifiable, Equatable, Sendable {
+    let id: String
+    /// `nil` for fixed solar BS dates that repeat every year; specific year for lunar festivals.
+    let bsYear: Int?
+    let bsMonth: Int
+    let bsDay: Int
+    let nameDevanagari: String
+    let nameEnglish: String
+    /// `true` for official public holidays (highlighted in red on the calendar grid).
+    let isPublicHoliday: Bool
+    let noteDevanagari: String?
+    let noteEnglish: String?
+
+    init(bsYear: Int? = nil,
+         bsMonth: Int,
+         bsDay: Int,
+         nameDevanagari: String,
+         nameEnglish: String,
+         isPublicHoliday: Bool = true,
+         noteDevanagari: String? = nil,
+         noteEnglish: String? = nil) {
+        self.id = "\(bsYear.map(String.init) ?? "fixed")-\(bsMonth)-\(bsDay)-\(nameEnglish)"
+        self.bsYear = bsYear
+        self.bsMonth = bsMonth
+        self.bsDay = bsDay
+        self.nameDevanagari = nameDevanagari
+        self.nameEnglish = nameEnglish
+        self.isPublicHoliday = isPublicHoliday
+        self.noteDevanagari = noteDevanagari
+        self.noteEnglish = noteEnglish
+    }
+
+    nonisolated func title(script: NepaliScript) -> String {
+        script == .devanagari ? nameDevanagari : nameEnglish
+    }
+
+    nonisolated func note(script: NepaliScript) -> String? {
+        script == .devanagari ? noteDevanagari : noteEnglish
+    }
+}
+
+struct ResolvedNepaliHoliday: Identifiable, Equatable, Sendable {
+    var id: String { "\(bsDate.year)-\(bsDate.month)-\(bsDate.day)-\(holiday.id)" }
+    let bsDate: BSDate
+    let adDate: Date
+    let holiday: NepaliHoliday
+}
+
+// MARK: - Versioned Offline Dataset (Bundled JSON + Cached Panchanga Updates)
+
+enum NepaliCalendarDatasetError: Error, Equatable {
+    case tooLarge
+    case invalidJSON
+    case invalidYearRange
+    case invalidMonthLengths
+}
+
+/// Validated, immutable Bikram Sambat calendar & holiday dataset loaded from `nepali-calendar.json`.
+struct NepaliCalendarDataset: Equatable, Sendable {
+    let version: Int
+    let updatedAt: String
+    /// Last BS year whose month lengths and lunar holidays have been finalized by Nepal Panchanga Nirnayak Samiti.
+    let finalizedThroughYear: Int
+    let minYear: Int
+    let monthDaysByYear: [[Int]]
+    let yearStartDayOffsets: [Int]
+    let fixedHolidays: [NepaliHoliday]
+    let yearlyHolidays: [NepaliHoliday]
+
+    nonisolated var maxYear: Int { minYear + monthDaysByYear.count - 1 }
+
+    nonisolated static let maxPayloadBytes = 256 * 1024
+
+    private struct RawPayload: Decodable {
+        let version: Int
+        let updatedAt: String
+        let finalizedThroughYear: Int
+        let minYear: Int
+        let monthDays: [String: [Int]]
+        let fixedHolidays: [RawHoliday]
+        let yearlyHolidays: [RawHoliday]
+    }
+
+    private struct RawHoliday: Decodable {
+        let year: Int?
+        let month: Int
+        let day: Int
+        let nameDevanagari: String
+        let nameEnglish: String
+        let isPublicHoliday: Bool?
+        let noteDevanagari: String?
+        let noteEnglish: String?
+
+        nonisolated func toModel() -> NepaliHoliday? {
+            guard (1...12).contains(month), (1...32).contains(day),
+                  !nameDevanagari.isEmpty, !nameEnglish.isEmpty else { return nil }
+            return NepaliHoliday(
+                bsYear: year,
+                bsMonth: month,
+                bsDay: day,
+                nameDevanagari: nameDevanagari,
+                nameEnglish: nameEnglish,
+                isPublicHoliday: isPublicHoliday ?? true,
+                noteDevanagari: noteDevanagari,
+                noteEnglish: noteEnglish
+            )
+        }
+    }
+
+    nonisolated static func decode(_ data: Data) throws -> NepaliCalendarDataset {
+        guard data.count <= maxPayloadBytes else { throw NepaliCalendarDatasetError.tooLarge }
+        let raw: RawPayload
+        do {
+            raw = try JSONDecoder().decode(RawPayload.self, from: data)
+        } catch {
+            throw NepaliCalendarDatasetError.invalidJSON
+        }
+        guard raw.version >= 1, raw.minYear == 2000, raw.monthDays.count >= 50 else {
+            throw NepaliCalendarDatasetError.invalidYearRange
+        }
+
+        var rows: [[Int]] = []
+        rows.reserveCapacity(raw.monthDays.count)
+        var offsets: [Int] = []
+        offsets.reserveCapacity(raw.monthDays.count + 1)
+        var running = 0
+
+        for idx in 0..<raw.monthDays.count {
+            let year = raw.minYear + idx
+            guard let months = raw.monthDays[String(year)], months.count == 12 else {
+                throw NepaliCalendarDatasetError.invalidMonthLengths
+            }
+            for days in months {
+                guard (28...32).contains(days) else { throw NepaliCalendarDatasetError.invalidMonthLengths }
+            }
+            let yearTotal = months.reduce(0, +)
+            guard (364...367).contains(yearTotal) else { throw NepaliCalendarDatasetError.invalidMonthLengths }
+            rows.append(months)
+            offsets.append(running)
+            running += yearTotal
+        }
+        offsets.append(running)
+
+        return NepaliCalendarDataset(
+            version: raw.version,
+            updatedAt: raw.updatedAt,
+            finalizedThroughYear: raw.finalizedThroughYear,
+            minYear: raw.minYear,
+            monthDaysByYear: rows,
+            yearStartDayOffsets: offsets,
+            fixedHolidays: raw.fixedHolidays.compactMap { $0.toModel() },
+            yearlyHolidays: raw.yearlyHolidays.compactMap { $0.toModel() }
+        )
+    }
+
+    /// True when `self` should replace `other` (newer schema/data version, higher finalized year, or newer date).
+    nonisolated func isNewer(than other: NepaliCalendarDataset) -> Bool {
+        if version != other.version { return version > other.version }
+        if finalizedThroughYear != other.finalizedThroughYear { return finalizedThroughYear > other.finalizedThroughYear }
+        return updatedAt > other.updatedAt
+    }
+
+    /// Safe minimal fallback if the resource bundle is ever unavailable.
+    nonisolated static let emptyFallback = NepaliCalendarDataset(
+        version: 0,
+        updatedAt: "",
+        finalizedThroughYear: 2000,
+        minYear: 2000,
+        monthDaysByYear: [[30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31]],
+        yearStartDayOffsets: [0, 365],
+        fixedHolidays: [],
+        yearlyHolidays: []
+    )
+}
+
+/// Thread-safe holder for the active `NepaliCalendarDataset` (bundled JSON, upgraded by any newer cached file).
+enum NepaliCalendarStore {
+    nonisolated static var defaultCacheURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        return base.appendingPathComponent("VibeCheck/nepali-calendar.json")
+    }
+
+    private nonisolated static let lock = OSAllocatedUnfairLock<NepaliCalendarDataset>(uncheckedState: loadInitial())
+
+    nonisolated static var current: NepaliCalendarDataset {
+        lock.withLock { $0 }
+    }
+
+    nonisolated static func install(_ dataset: NepaliCalendarDataset) {
+        lock.withLock { $0 = dataset }
+    }
+
+    nonisolated static func loadBundled() -> NepaliCalendarDataset? {
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: "nepali-calendar", withExtension: "json"),
+            Bundle.module.url(forResource: "nepali-calendar", withExtension: "json"),
+        ]
+        for case let url? in candidates {
+            if let data = try? Data(contentsOf: url),
+               let parsed = try? NepaliCalendarDataset.decode(data) {
+                return parsed
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func loadInitial() -> NepaliCalendarDataset {
+        let bundled = loadBundled() ?? .emptyFallback
+        if let cachedData = try? Data(contentsOf: defaultCacheURL),
+           let cached = try? NepaliCalendarDataset.decode(cachedData),
+           cached.isNewer(than: bundled) {
+            return cached
+        }
+        return bundled
+    }
+}
+
+// MARK: - Throttled GitHub Panchanga Data Updater
+
+enum NepaliCalendarUpdateState: Equatable {
+    case idle
+    case checking
+    case upToDate
+    case updated(finalizedThroughYear: Int)
+    case failed(String)
+}
+
+/// Periodically (at most once every 7 days, opt-in with `checkForUpdates`) or on-demand fetches
+/// updated official BS month lengths and Nepal holidays from `nepali-calendar.json` on GitHub.
+/// Falls back seamlessly to the bundled offline JSON when offline.
+@MainActor
+@Observable
+final class NepaliCalendarUpdater {
+    static let shared = NepaliCalendarUpdater()
+
+    private(set) var state: NepaliCalendarUpdateState = .idle
+    /// Increments whenever a newer dataset is installed so SwiftUI calendar views re-render.
+    private(set) var revision: Int = 0
+
+    @ObservationIgnored var fetch: @Sendable (URLRequest) async throws -> (Data, Int) = { request in
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    @ObservationIgnored var defaults: UserDefaults = .standard
+    @ObservationIgnored var repository: String? = UpdateChecker.bundleRepository
+    @ObservationIgnored var cacheURL: URL = NepaliCalendarStore.defaultCacheURL
+    @ObservationIgnored var now: () -> Date = { Date() }
+    @ObservationIgnored private var loop: Task<Void, Never>?
+
+    static let lastCheckKey = "nepaliCalendarLastCheck"
+    nonisolated static let interval: TimeInterval = 7 * 24 * 3600
+    nonisolated static let firstCheckDelay: Duration = .seconds(90)
+
+    var finalizedThroughYear: Int {
+        _ = revision
+        return NepaliCalendarStore.current.finalizedThroughYear
+    }
+
+    var updatedAt: String {
+        _ = revision
+        return NepaliCalendarStore.current.updatedAt
+    }
+
+    nonisolated static func rawDataURL(for repository: String) -> URL? {
+        URL(string: "https://raw.githubusercontent.com/\(repository)/main/Sources/VibeCheck/Resources/nepali-calendar.json")
+    }
+
+    nonisolated static func shouldAutoCheck(nepaliEnabled: Bool, updatesEnabled: Bool, last: Date?, now: Date) -> Bool {
+        guard nepaliEnabled && updatesEnabled else { return false }
+        guard let last else { return true }
+        return now.timeIntervalSince(last) >= interval
+    }
+
+    func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            try? await Task.sleep(for: Self.firstCheckDelay)
+            while !Task.isCancelled {
+                await self?.automaticCheckIfDue()
+                try? await Task.sleep(for: .seconds(6 * 3600))
+            }
+        }
+    }
+
+    func automaticCheckIfDue() async {
+        let last = defaults.object(forKey: Self.lastCheckKey) as? Date
+        guard Self.shouldAutoCheck(
+            nepaliEnabled: AppSettings.shared.clock.nepaliCalendarEnabled,
+            updatesEnabled: AppSettings.shared.checkForUpdates,
+            last: last,
+            now: now()
+        ) else { return }
+        await check(automatic: true)
+    }
+
+    func check(automatic: Bool = false) async {
+        guard state != .checking else { return }
+        guard let repo = repository, let url = Self.rawDataURL(for: repo) else {
+            if !automatic { state = .failed(String(localized: "No update repository configured.")) }
+            return
+        }
+        state = .checking
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.setValue("VibeCheck", forHTTPHeaderField: "User-Agent")
+
+        do {
+            let (data, status) = try await fetch(request)
+            defaults.set(now(), forKey: Self.lastCheckKey)
+            guard status == 200 else {
+                state = automatic ? .idle : .failed(String(localized: "Couldn't reach calendar data (HTTP \(status))."))
+                return
+            }
+            let fetched = try NepaliCalendarDataset.decode(data)
+            if fetched.isNewer(than: NepaliCalendarStore.current) {
+                AtomicPrivateFile.write(data, to: cacheURL)
+                NepaliCalendarStore.install(fetched)
+                revision += 1
+                state = .updated(finalizedThroughYear: fetched.finalizedThroughYear)
+            } else {
+                state = .upToDate
+            }
+        } catch {
+            state = automatic ? .idle : .failed(String(localized: "Offline or calendar data unreadable."))
+        }
+    }
+}
+
+// MARK: - Bikram Sambat Conversion Engine
+
+/// Pure, offline Bikram Sambat (BS) ⇄ Gregorian (AD) conversion engine backed by `NepaliCalendarStore`.
 enum NepaliCalendar {
-    nonisolated static let minYear = 2000
-    nonisolated static let maxYear = 2099
+    nonisolated static var minYear: Int { NepaliCalendarStore.current.minYear }
+    nonisolated static var maxYear: Int { NepaliCalendarStore.current.maxYear }
 
     /// Anchor: BS 2000 Baisakh 1 = AD 1943 April 14 (Gregorian).
     private nonisolated static let anchorADYear = 1943
     private nonisolated static let anchorADMonth = 4
     private nonisolated static let anchorADDay = 14
-
-    /// Official Nepal Panchanga Nirnayak Samiti month lengths for BS 2000–2099 (12 months per year).
-    /// Index 0 = BS 2000, index 99 = BS 2099.
-    nonisolated static let monthDaysByYear: [[Int]] = [
-        // 2000–2009
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2000 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2001 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2002 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2003 (366)
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2004 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2005 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2006 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2007 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2008 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2009 (365)
-        // 2010–2019
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2010 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2011 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2012 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2013 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2014 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2015 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2016 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2017 (365)
-        [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2018 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2019 (366)
-        // 2020–2029
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2020 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2021 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2022 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2023 (366)
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2024 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2025 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2026 (366)
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2027 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2028 (365)
-        [31, 31, 32, 31, 32, 30, 30, 29, 30, 29, 30, 30], // 2029 (365)
-        // 2030–2039
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2030 (366)
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2031 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2032 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2033 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2034 (366)
-        [30, 32, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2035 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2036 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2037 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2038 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2039 (365)
-        // 2040–2049
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2040 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2041 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2042 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2043 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2044 (365)
-        [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2045 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2046 (366)
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2047 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2048 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2049 (365)
-        // 2050–2059
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2050 (366)
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2051 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2052 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2053 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2054 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2055 (365)
-        [31, 31, 32, 31, 32, 30, 30, 29, 30, 29, 30, 30], // 2056 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2057 (366)
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2058 (366)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2059 (365)
-        // 2060–2069
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2060 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2061 (366)
-        [30, 32, 31, 32, 31, 31, 29, 30, 29, 30, 29, 31], // 2062 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2063 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2064 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2065 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2066 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2067 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2068 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2069 (366)
-        // 2070–2079
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2070 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2071 (365)
-        [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2072 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2073 (366)
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2074 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2075 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2076 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2077 (366)
-        [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2078 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2079 (365)
-        // 2080–2089
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2080 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2081 (366)
-        [31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30], // 2082 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2083 (365)
-        [31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30], // 2084 (365)
-        [31, 32, 31, 32, 30, 31, 30, 30, 29, 30, 30, 30], // 2085 (366)
-        [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2086 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2087 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2088 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2089 (366)
-        // 2090–2099
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2090 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2091 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2092 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2093 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2094 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2095 (365)
-        [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2096 (365)
-        [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2097 (366)
-        [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2098 (365)
-        [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2099 (365)
-    ]
-
-    /// Precomputed cumulative day offsets from BS 2000-01-01 to the start of each BS year.
-    private nonisolated static let yearStartDayOffsets: [Int] = {
-        var offsets: [Int] = []
-        offsets.reserveCapacity(monthDaysByYear.count + 1)
-        var sum = 0
-        for yearMonths in monthDaysByYear {
-            offsets.append(sum)
-            sum += yearMonths.reduce(0, +)
-        }
-        offsets.append(sum)
-        return offsets
-    }()
 
     /// Fixed Gregorian calendar in UTC for exact integer day-offset arithmetic without DST edge cases.
     private nonisolated static var utcGregorian: Calendar {
@@ -242,35 +454,37 @@ enum NepaliCalendar {
     }
 
     nonisolated static func daysInMonth(year: Int, month: Int) -> Int {
-        guard year >= minYear, year <= maxYear, (1...12).contains(month) else { return 30 }
-        return monthDaysByYear[year - minYear][month - 1]
+        let data = NepaliCalendarStore.current
+        guard year >= data.minYear, year <= data.maxYear, (1...12).contains(month) else { return 30 }
+        return data.monthDaysByYear[year - data.minYear][month - 1]
     }
 
-    /// Converts a Gregorian `Date` (in `calendar`'s local day) to `BSDate`, or `nil` if outside 2000–2099 BS.
+    /// Converts a Gregorian `Date` (in `calendar`'s local day) to `BSDate`, or `nil` if outside supported range.
     nonisolated static func from(adDate: Date, calendar: Calendar = .current) -> BSDate? {
+        let data = NepaliCalendarStore.current
         let comps = calendar.dateComponents([.year, .month, .day], from: adDate)
         guard let y = comps.year, let m = comps.month, let d = comps.day,
               let targetUTC = utcGregorian.date(from: DateComponents(year: y, month: m, day: d)) else {
             return nil
         }
         let totalDays = utcGregorian.dateComponents([.day], from: anchorUTCDate, to: targetUTC).day ?? -1
-        let maxDays = yearStartDayOffsets[monthDaysByYear.count]
+        let maxDays = data.yearStartDayOffsets[data.monthDaysByYear.count]
         guard totalDays >= 0, totalDays < maxDays else { return nil }
 
         // Binary search for the BS year.
         var lo = 0
-        var hi = monthDaysByYear.count - 1
+        var hi = data.monthDaysByYear.count - 1
         while lo < hi {
             let mid = (lo + hi + 1) / 2
-            if yearStartDayOffsets[mid] <= totalDays {
+            if data.yearStartDayOffsets[mid] <= totalDays {
                 lo = mid
             } else {
                 hi = mid - 1
             }
         }
-        let bsYear = minYear + lo
-        var remaining = totalDays - yearStartDayOffsets[lo]
-        let months = monthDaysByYear[lo]
+        let bsYear = data.minYear + lo
+        var remaining = totalDays - data.yearStartDayOffsets[lo]
+        let months = data.monthDaysByYear[lo]
         for (idx, count) in months.enumerated() {
             if remaining < count {
                 return BSDate(year: bsYear, month: idx + 1, day: remaining + 1)
@@ -282,12 +496,13 @@ enum NepaliCalendar {
 
     /// Converts a `BSDate` to start-of-day Gregorian `Date` in `calendar`.
     nonisolated static func toADDate(_ bs: BSDate, calendar: Calendar = .current) -> Date? {
-        guard bs.year >= minYear, bs.year <= maxYear, (1...12).contains(bs.month) else { return nil }
-        let months = monthDaysByYear[bs.year - minYear]
+        let data = NepaliCalendarStore.current
+        guard bs.year >= data.minYear, bs.year <= data.maxYear, (1...12).contains(bs.month) else { return nil }
+        let months = data.monthDaysByYear[bs.year - data.minYear]
         let maxDay = months[bs.month - 1]
         guard bs.day >= 1, bs.day <= maxDay else { return nil }
 
-        var offset = yearStartDayOffsets[bs.year - minYear]
+        var offset = data.yearStartDayOffsets[bs.year - data.minYear]
         for m in 0..<(bs.month - 1) {
             offset += months[m]
         }
@@ -319,6 +534,26 @@ enum NepaliCalendar {
             return "\(startMonth) / \(endMonth) \(startYear)"
         } else {
             return "\(startMonth) \(startYear) / \(endMonth) \(endYear)"
+        }
+    }
+
+    /// BS month/year span for a Gregorian month header, e.g. `कार्तिक / मंसिर २०८३` or `Kartik / Mangsir 2083`.
+    nonisolated static func bsMonthRangeTitle(for adMonth: Date, script: NepaliScript, calendar: Calendar = .current) -> String {
+        guard let interval = calendar.dateInterval(of: .month, for: adMonth),
+              let lastDay = calendar.date(byAdding: .day, value: -1, to: interval.end),
+              let startBS = from(adDate: interval.start, calendar: calendar),
+              let endBS = from(adDate: lastDay, calendar: calendar) else {
+            return ""
+        }
+        let startM = monthName(startBS.month, script: script)
+        let endM = monthName(endBS.month, script: script)
+        if startBS.year == endBS.year {
+            let y = formatNumber(startBS.year, script: script)
+            return startBS.month == endBS.month ? "\(startM) \(y)" : "\(startM) / \(endM) \(y)"
+        } else {
+            let y1 = formatNumber(startBS.year, script: script)
+            let y2 = formatNumber(endBS.year, script: script)
+            return "\(startM) \(y1) / \(endM) \(y2)"
         }
     }
 
@@ -373,174 +608,16 @@ enum NepaliCalendar {
     }
 }
 
-// MARK: - Nepal Public Holidays & Festivals (Offline Dataset)
-
-struct NepaliHoliday: Identifiable, Equatable, Sendable {
-    let id: String
-    /// `nil` for fixed solar BS dates that repeat every year; specific year for lunar festivals.
-    let bsYear: Int?
-    let bsMonth: Int
-    let bsDay: Int
-    let nameDevanagari: String
-    let nameEnglish: String
-    /// `true` for official public holidays (highlighted in red on the calendar grid).
-    let isPublicHoliday: Bool
-    let noteDevanagari: String?
-    let noteEnglish: String?
-
-    init(bsYear: Int? = nil,
-         bsMonth: Int,
-         bsDay: Int,
-         nameDevanagari: String,
-         nameEnglish: String,
-         isPublicHoliday: Bool = true,
-         noteDevanagari: String? = nil,
-         noteEnglish: String? = nil) {
-        self.id = "\(bsYear.map(String.init) ?? "fixed")-\(bsMonth)-\(bsDay)-\(nameEnglish)"
-        self.bsYear = bsYear
-        self.bsMonth = bsMonth
-        self.bsDay = bsDay
-        self.nameDevanagari = nameDevanagari
-        self.nameEnglish = nameEnglish
-        self.isPublicHoliday = isPublicHoliday
-        self.noteDevanagari = noteDevanagari
-        self.noteEnglish = noteEnglish
-    }
-
-    nonisolated func title(script: NepaliScript) -> String {
-        script == .devanagari ? nameDevanagari : nameEnglish
-    }
-
-    nonisolated func note(script: NepaliScript) -> String? {
-        script == .devanagari ? noteDevanagari : noteEnglish
-    }
-}
-
-struct ResolvedNepaliHoliday: Identifiable, Equatable, Sendable {
-    var id: String { "\(bsDate.year)-\(bsDate.month)-\(bsDate.day)-\(holiday.id)" }
-    let bsDate: BSDate
-    let adDate: Date
-    let holiday: NepaliHoliday
-}
+// MARK: - Nepal Public Holidays Lookup
 
 enum NepaliHolidays {
-    /// Fixed solar Bikram Sambat holidays that fall on the same BS date every year.
-    nonisolated static let fixedSolarHolidays: [NepaliHoliday] = [
-        NepaliHoliday(bsMonth: 1, bsDay: 1, nameDevanagari: "नयाँ वर्ष", nameEnglish: "Nepali New Year"),
-        NepaliHoliday(bsMonth: 1, bsDay: 11, nameDevanagari: "लोकतन्त्र दिवस", nameEnglish: "Loktantra Diwas", isPublicHoliday: false),
-        NepaliHoliday(bsMonth: 1, bsDay: 18, nameDevanagari: "अन्तर्राष्ट्रिय श्रमिक दिवस", nameEnglish: "International Labour Day"),
-        NepaliHoliday(bsMonth: 2, bsDay: 15, nameDevanagari: "गणतन्त्र दिवस", nameEnglish: "Republic Day"),
-        NepaliHoliday(bsMonth: 6, bsDay: 3, nameDevanagari: "संविधान दिवस", nameEnglish: "Constitution Day"),
-        NepaliHoliday(bsMonth: 9, bsDay: 27, nameDevanagari: "पृथ्वी जयन्ती", nameEnglish: "Prithvi Jayanti"),
-        NepaliHoliday(bsMonth: 10, bsDay: 1, nameDevanagari: "माघे संक्रान्ति", nameEnglish: "Maghe Sankranti"),
-        NepaliHoliday(bsMonth: 10, bsDay: 16, nameDevanagari: "शहीद दिवस", nameEnglish: "Martyrs' Day"),
-        NepaliHoliday(bsMonth: 11, bsDay: 7, nameDevanagari: "प्रजातन्त्र दिवस", nameEnglish: "Democracy Day"),
-        NepaliHoliday(bsMonth: 11, bsDay: 24, nameDevanagari: "अन्तर्राष्ट्रिय महिला दिवस", nameEnglish: "International Women's Day"),
-    ]
-
-    /// Year-specific lunar festivals & major Nepal holidays (BS 2081–2084).
-    nonisolated static let yearlyHolidays: [NepaliHoliday] = [
-        // MARK: BS 2081 (2024–2025)
-        NepaliHoliday(bsYear: 2081, bsMonth: 1, bsDay: 4, nameDevanagari: "श्री राम नवमी", nameEnglish: "Ram Navami"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 2, bsDay: 10, nameDevanagari: "बुद्ध जयन्ती / उभौली पर्व", nameEnglish: "Buddha Jayanti / Ubhauli"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 5, bsDay: 3, nameDevanagari: "जनै पूर्णिमा / रक्षाबन्धन", nameEnglish: "Janai Purnima / Raksha Bandhan"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 5, bsDay: 4, nameDevanagari: "गाईजात्रा", nameEnglish: "Gai Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 5, bsDay: 10, nameDevanagari: "श्रीकृष्ण जन्माष्टमी", nameEnglish: "Krishna Janmashtami"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 5, bsDay: 21, nameDevanagari: "हरितालिका तीज", nameEnglish: "Haritalika Teej", noteDevanagari: "महिला बिदा", noteEnglish: "Women's Holiday"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 6, bsDay: 1, nameDevanagari: "इन्द्रजात्रा", nameEnglish: "Indra Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 6, bsDay: 17, nameDevanagari: "घटस्थापना", nameEnglish: "Ghatasthapana"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 6, bsDay: 24, nameDevanagari: "फूलपाती", nameEnglish: "Phulpati"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 6, bsDay: 25, nameDevanagari: "महाअष्टमी / महानवमी", nameEnglish: "Maha Ashtami / Nawami"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 6, bsDay: 26, nameDevanagari: "विजया दशमी", nameEnglish: "Bijaya Dashami"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 7, bsDay: 15, nameDevanagari: "लक्ष्मी पूजा", nameEnglish: "Laxmi Puja"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 7, bsDay: 17, nameDevanagari: "गोवर्धन पूजा / म्ह पूजा", nameEnglish: "Govardhan / Mha Puja"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 7, bsDay: 18, nameDevanagari: "भाइटीका", nameEnglish: "Bhai Tika"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 7, bsDay: 22, nameDevanagari: "छठ पर्व", nameEnglish: "Chhath Parba"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 8, bsDay: 30, nameDevanagari: "उधौली पर्व / योमरी पुन्ही", nameEnglish: "Udhauli / Yomari Punhi"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 9, bsDay: 10, nameDevanagari: "क्रिसमस डे", nameEnglish: "Christmas Day"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 9, bsDay: 15, nameDevanagari: "तमु ल्होसार", nameEnglish: "Tamu Lhosar"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 10, bsDay: 17, nameDevanagari: "सोनाम ल्होसार", nameEnglish: "Sonam Lhosar"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 10, bsDay: 21, nameDevanagari: "बसन्त पञ्चमी / सरस्वती पूजा", nameEnglish: "Basanta Panchami", isPublicHoliday: false),
-        NepaliHoliday(bsYear: 2081, bsMonth: 11, bsDay: 14, nameDevanagari: "महाशिवरात्रि", nameEnglish: "Maha Shivaratri"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 11, bsDay: 16, nameDevanagari: "ग्याल्पो ल्होसार", nameEnglish: "Gyalpo Lhosar"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 11, bsDay: 29, nameDevanagari: "फागु पूर्णिमा (पहाड)", nameEnglish: "Fagu Purnima (Hill)"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 12, bsDay: 1, nameDevanagari: "फागु पूर्णिमा (तराई)", nameEnglish: "Fagu Purnima (Terai)"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 12, bsDay: 16, nameDevanagari: "घोडेजात्रा", nameEnglish: "Ghode Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2081, bsMonth: 12, bsDay: 24, nameDevanagari: "श्री राम नवमी", nameEnglish: "Ram Navami"),
-
-        // MARK: BS 2082 (2025–2026)
-        NepaliHoliday(bsYear: 2082, bsMonth: 1, bsDay: 29, nameDevanagari: "बुद्ध जयन्ती / उभौली पर्व", nameEnglish: "Buddha Jayanti / Ubhauli"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 4, bsDay: 24, nameDevanagari: "जनै पूर्णिमा / रक्षाबन्धन", nameEnglish: "Janai Purnima / Raksha Bandhan"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 4, bsDay: 25, nameDevanagari: "गाईजात्रा", nameEnglish: "Gai Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 4, bsDay: 31, nameDevanagari: "श्रीकृष्ण जन्माष्टमी", nameEnglish: "Krishna Janmashtami"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 5, bsDay: 10, nameDevanagari: "हरितालिका तीज", nameEnglish: "Haritalika Teej", noteDevanagari: "महिला बिदा", noteEnglish: "Women's Holiday"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 5, bsDay: 21, nameDevanagari: "इन्द्रजात्रा", nameEnglish: "Indra Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 6, bsDay: 6, nameDevanagari: "घटस्थापना", nameEnglish: "Ghatasthapana"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 6, bsDay: 13, nameDevanagari: "फूलपाती", nameEnglish: "Phulpati"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 6, bsDay: 14, nameDevanagari: "महाअष्टमी", nameEnglish: "Maha Ashtami"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 6, bsDay: 15, nameDevanagari: "महानवमी", nameEnglish: "Maha Nawami"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 6, bsDay: 16, nameDevanagari: "विजया दशमी", nameEnglish: "Bijaya Dashami"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 7, bsDay: 3, nameDevanagari: "लक्ष्मी पूजा", nameEnglish: "Laxmi Puja"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 7, bsDay: 5, nameDevanagari: "गोवर्धन पूजा / म्ह पूजा", nameEnglish: "Govardhan / Mha Puja"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 7, bsDay: 6, nameDevanagari: "भाइटीका", nameEnglish: "Bhai Tika"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 7, bsDay: 10, nameDevanagari: "छठ पर्व", nameEnglish: "Chhath Parba"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 8, bsDay: 18, nameDevanagari: "उधौली पर्व / योमरी पुन्ही", nameEnglish: "Udhauli / Yomari Punhi"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 9, bsDay: 10, nameDevanagari: "क्रिसमस डे", nameEnglish: "Christmas Day"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 9, bsDay: 15, nameDevanagari: "तमु ल्होसार", nameEnglish: "Tamu Lhosar"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 10, bsDay: 5, nameDevanagari: "सोनाम ल्होसार", nameEnglish: "Sonam Lhosar"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 10, bsDay: 9, nameDevanagari: "बसन्त पञ्चमी / सरस्वती पूजा", nameEnglish: "Basanta Panchami", isPublicHoliday: false),
-        NepaliHoliday(bsYear: 2082, bsMonth: 11, bsDay: 3, nameDevanagari: "महाशिवरात्रि", nameEnglish: "Maha Shivaratri"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 11, bsDay: 6, nameDevanagari: "ग्याल्पो ल्होसार", nameEnglish: "Gyalpo Lhosar"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 11, bsDay: 18, nameDevanagari: "फागु पूर्णिमा (पहाड)", nameEnglish: "Fagu Purnima (Hill)"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 11, bsDay: 19, nameDevanagari: "फागु पूर्णिमा (तराई)", nameEnglish: "Fagu Purnima (Terai)"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 12, bsDay: 4, nameDevanagari: "घोडेजात्रा", nameEnglish: "Ghode Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2082, bsMonth: 12, bsDay: 13, nameDevanagari: "श्री राम नवमी", nameEnglish: "Ram Navami"),
-
-        // MARK: BS 2083 (2026–2027)
-        NepaliHoliday(bsYear: 2083, bsMonth: 1, bsDay: 18, nameDevanagari: "बुद्ध जयन्ती / उभौली पर्व", nameEnglish: "Buddha Jayanti / Ubhauli"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 5, bsDay: 12, nameDevanagari: "जनै पूर्णिमा / रक्षाबन्धन", nameEnglish: "Janai Purnima / Raksha Bandhan"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 5, bsDay: 13, nameDevanagari: "गाईजात्रा", nameEnglish: "Gai Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 5, bsDay: 19, nameDevanagari: "श्रीकृष्ण जन्माष्टमी", nameEnglish: "Krishna Janmashtami"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 5, bsDay: 29, nameDevanagari: "हरितालिका तीज", nameEnglish: "Haritalika Teej", noteDevanagari: "महिला बिदा", noteEnglish: "Women's Holiday"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 6, bsDay: 9, nameDevanagari: "इन्द्रजात्रा", nameEnglish: "Indra Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 6, bsDay: 25, nameDevanagari: "घटस्थापना", nameEnglish: "Ghatasthapana"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 6, bsDay: 31, nameDevanagari: "फूलपाती", nameEnglish: "Phulpati"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 1, nameDevanagari: "महाअष्टमी", nameEnglish: "Maha Ashtami"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 2, nameDevanagari: "महानवमी", nameEnglish: "Maha Nawami"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 3, nameDevanagari: "विजया दशमी", nameEnglish: "Bijaya Dashami"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 22, nameDevanagari: "लक्ष्मी पूजा", nameEnglish: "Laxmi Puja"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 24, nameDevanagari: "गोवर्धन पूजा / म्ह पूजा", nameEnglish: "Govardhan / Mha Puja"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 25, nameDevanagari: "भाइटीका", nameEnglish: "Bhai Tika"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 7, bsDay: 29, nameDevanagari: "छठ पर्व", nameEnglish: "Chhath Parba"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 9, bsDay: 8, nameDevanagari: "उधौली पर्व / योमरी पुन्ही", nameEnglish: "Udhauli / Yomari Punhi"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 9, bsDay: 10, nameDevanagari: "क्रिसमस डे", nameEnglish: "Christmas Day"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 9, bsDay: 15, nameDevanagari: "तमु ल्होसार", nameEnglish: "Tamu Lhosar"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 10, bsDay: 24, nameDevanagari: "सोनाम ल्होसार", nameEnglish: "Sonam Lhosar"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 10, bsDay: 28, nameDevanagari: "बसन्त पञ्चमी / सरस्वती पूजा", nameEnglish: "Basanta Panchami", isPublicHoliday: false),
-        NepaliHoliday(bsYear: 2083, bsMonth: 11, bsDay: 22, nameDevanagari: "महाशिवरात्रि", nameEnglish: "Maha Shivaratri"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 11, bsDay: 24, nameDevanagari: "ग्याल्पो ल्होसार", nameEnglish: "Gyalpo Lhosar"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 12, bsDay: 8, nameDevanagari: "फागु पूर्णिमा (पहाड)", nameEnglish: "Fagu Purnima (Hill)"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 12, bsDay: 9, nameDevanagari: "फागु पूर्णिमा (तराई)", nameEnglish: "Fagu Purnima (Terai)"),
-        NepaliHoliday(bsYear: 2083, bsMonth: 12, bsDay: 23, nameDevanagari: "घोडेजात्रा", nameEnglish: "Ghode Jatra", noteDevanagari: "काठमाण्डौँ उपत्यका बिदा", noteEnglish: "Kathmandu Valley"),
-
-        // MARK: BS 2084 (2027–2028)
-        NepaliHoliday(bsYear: 2084, bsMonth: 1, bsDay: 2, nameDevanagari: "श्री राम नवमी", nameEnglish: "Ram Navami"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 2, bsDay: 6, nameDevanagari: "बुद्ध जयन्ती / उभौली पर्व", nameEnglish: "Buddha Jayanti / Ubhauli"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 5, bsDay: 1, nameDevanagari: "जनै पूर्णिमा / रक्षाबन्धन", nameEnglish: "Janai Purnima / Raksha Bandhan"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 5, bsDay: 8, nameDevanagari: "श्रीकृष्ण जन्माष्टमी", nameEnglish: "Krishna Janmashtami"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 6, bsDay: 14, nameDevanagari: "घटस्थापना", nameEnglish: "Ghatasthapana"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 6, bsDay: 23, nameDevanagari: "विजया दशमी", nameEnglish: "Bijaya Dashami"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 7, bsDay: 14, nameDevanagari: "भाइटीका", nameEnglish: "Bhai Tika"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 9, bsDay: 10, nameDevanagari: "क्रिसमस डे", nameEnglish: "Christmas Day"),
-        NepaliHoliday(bsYear: 2084, bsMonth: 9, bsDay: 15, nameDevanagari: "तमु ल्होसार", nameEnglish: "Tamu Lhosar"),
-    ]
-
     nonisolated static func events(for bsDate: BSDate) -> [NepaliHoliday] {
+        let data = NepaliCalendarStore.current
         var matches: [NepaliHoliday] = []
-        for h in fixedSolarHolidays where h.bsMonth == bsDate.month && h.bsDay == bsDate.day {
+        for h in data.fixedHolidays where h.bsMonth == bsDate.month && h.bsDay == bsDate.day {
             matches.append(h)
         }
-        for h in yearlyHolidays where h.bsYear == bsDate.year && h.bsMonth == bsDate.month && h.bsDay == bsDate.day {
+        for h in data.yearlyHolidays where h.bsYear == bsDate.year && h.bsMonth == bsDate.month && h.bsDay == bsDate.day {
             matches.append(h)
         }
         return matches

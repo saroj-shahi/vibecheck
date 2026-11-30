@@ -29,6 +29,7 @@ struct ClockPanel: View {
 
     var body: some View {
         let now = ticker.now
+        let _ = NepaliCalendarUpdater.shared.revision
         let displayDate = TimeTravel.targetDate(from: now, offsetMinutes: travelMinutes)
         let calEnabled = settings.clock.showCalendarEvents
         let nepaliEnabled = settings.clock.nepaliCalendarEnabled
@@ -88,6 +89,7 @@ struct ClockPanel: View {
                 } else {
                     MonthCalendar(today: now,
                                   showWeekNumbers: settings.clock.showWeekNumbersInCalendar,
+                                  nepaliScript: nepaliEnabled ? settings.clock.nepaliScript : nil,
                                   selectedDate: $selectedDate,
                                   eventDots: dots,
                                   highlightedDays: hoveredDays,
@@ -765,11 +767,13 @@ struct TimeTravelBar: View {
     }
 }
 
-/// Month grid with today highlighted, optional week numbers, event dots, and day selection.
+/// Month grid with today highlighted, optional week numbers, faded adjacent-month dates, event dots, and day selection.
 /// Click the month title to jump back to today; ⌥-click arrows to step by year.
 struct MonthCalendar: View {
     let today: Date
     var showWeekNumbers: Bool = false
+    /// When set (Nepali Calendar enabled), shows the BS month span under the header and BS sub-dates in each cell.
+    var nepaliScript: NepaliScript? = nil
     @Binding var selectedDate: Date?
     /// Start-of-day dates that have calendar events (value = dot colors, max 3 drawn).
     var eventDots: [Date: [Color]] = [:]
@@ -785,19 +789,27 @@ struct MonthCalendar: View {
         let month = calendar.dateInterval(of: .month, for: shown)!
         let leading = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
         let dayCount = calendar.range(of: .day, in: .month, for: shown)?.count ?? 30
-        let totalCells = leading + dayCount
-        let rowCount = (totalCells + 6) / 7
+        let totalCells = ((leading + dayCount + 6) / 7) * 7
+        let rowCount = totalCells / 7
         let todayStart = calendar.startOfDay(for: today)
         let selectedStart = selectedDate.map { calendar.startOfDay(for: $0) }
+        let bsSubtitle = nepaliScript.map { NepaliCalendar.bsMonthRangeTitle(for: shown, script: $0, calendar: calendar) }
 
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Button {
                     monthOffset = 0
                     selectedDate = nil
                 } label: {
-                    Text(shown.formatted(.dateTime.month(.wide).year()))
-                        .font(.callout.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(shown.formatted(.dateTime.month(.wide).year()))
+                            .font(.system(size: 16, weight: .bold))
+                        if let bsSubtitle, !bsSubtitle.isEmpty {
+                            Text(bsSubtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
                 .help(monthOffset == 0 && selectedDate == nil ? "Current month" : "Jump back to today")
@@ -809,94 +821,80 @@ struct MonthCalendar: View {
                         monthOffset = 0
                         selectedDate = nil
                     }
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(.borderless)
                 }
-                Button {
-                    let step = NSEvent.modifierFlags.contains(.option) ? 12 : 1
-                    monthOffset -= step
-                } label: { Image(systemName: "chevron.left") }
-                    .help("Previous month (⌥-click for previous year)")
-                Button {
-                    let step = NSEvent.modifierFlags.contains(.option) ? 12 : 1
-                    monthOffset += step
-                } label: { Image(systemName: "chevron.right") }
-                    .help("Next month (⌥-click for next year)")
-                Button {
-                    CalendarDateHelper.openCalendarApp(at: selectedDate ?? today)
-                } label: { Image(systemName: "arrow.up.forward.app") }
-                    .help("Open in Calendar")
+
+                CalendarNavPill(
+                    onPrevious: { stepYears in monthOffset -= stepYears ? 12 : 1 },
+                    onNext: { stepYears in monthOffset += stepYears ? 12 : 1 }
+                )
             }
-            .buttonStyle(.borderless)
 
             let columns = (showWeekNumbers ? [GridItem(.fixed(22), spacing: 2)] : [])
                 + Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
 
-            LazyVGrid(columns: columns, spacing: 3) {
+            LazyVGrid(columns: columns, spacing: 2) {
                 if showWeekNumbers {
-                    Text("W").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                    Text("W")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .padding(.bottom, 2)
                 }
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                    Text(symbol).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 2)
                 }
                 ForEach(0..<rowCount, id: \.self) { row in
                     if showWeekNumbers {
-                        let firstDayInRow = max(1, row * 7 - leading + 1)
-                        let rowDate = calendar.date(byAdding: .day, value: firstDayInRow - 1, to: month.start) ?? month.start
+                        let firstOffset = row * 7 - leading
+                        let rowDate = calendar.date(byAdding: .day, value: firstOffset, to: month.start) ?? month.start
                         Text("\(CalendarDateHelper.weekNumber(for: rowDate, calendar: calendar))")
-                            .font(.system(size: 9.5).monospacedDigit())
+                            .font(.system(size: 10).monospacedDigit())
                             .foregroundStyle(.tertiary)
-                            .frame(height: 24)
+                            .frame(height: 38)
                     }
                     ForEach(0..<7, id: \.self) { col in
                         let index = row * 7 + col
-                        let day = index - leading + 1
-                        if day >= 1 && day <= dayCount,
-                           let date = calendar.date(byAdding: .day, value: day - 1, to: month.start) {
+                        let dayOffset = index - leading
+                        let isCurrentMonth = dayOffset >= 0 && dayOffset < dayCount
+                        if let date = calendar.date(byAdding: .day, value: dayOffset, to: month.start) {
                             let dayStart = calendar.startOfDay(for: date)
+                            let dayNum = calendar.component(.day, from: date)
                             let isToday = dayStart == todayStart
                             let isSelected = selectedStart == dayStart
                             let isHighlighted = highlightedDays.contains(dayStart)
                             let isWeekend = calendar.isDateInWeekend(date)
                             let dots = eventDots[dayStart] ?? []
+                            let bsSub: String? = nepaliScript.flatMap { script in
+                                NepaliCalendar.from(adDate: date, calendar: calendar)
+                                    .map { NepaliCalendar.formatNumber($0.day, script: script) }
+                            }
 
-                            Button {
-                                selectedDate = (selectedStart == dayStart) ? nil : dayStart
-                            } label: {
-                                VStack(spacing: 1) {
-                                    Text("\(day)")
-                                        .font(.caption.monospacedDigit())
-                                        .fontWeight(isToday || isSelected ? .semibold : .regular)
-                                        .foregroundStyle(isToday ? Color.white
-                                                         : isSelected ? Color.accentColor
-                                                         : isWeekend ? Color.secondary : Color.primary)
-                                    HStack(spacing: 2) {
-                                        ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in
-                                            Circle()
-                                                .fill(isToday ? Color.white.opacity(0.9) : color)
-                                                .frame(width: 3.5, height: 3.5)
-                                        }
-                                    }
-                                    .frame(height: 4)
-                                }
-                                .frame(width: 26, height: 24)
-                                .background {
-                                    if isToday {
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor)
-                                    } else if isSelected {
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.16))
-                                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1))
-                                    } else if isHighlighted {
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                    }
+                            UnifiedCalendarCell(
+                                primaryLabel: "\(dayNum)",
+                                secondaryLabel: bsSub,
+                                isCurrentMonth: isCurrentMonth,
+                                isToday: isToday,
+                                isSelected: isSelected,
+                                isHighlighted: isHighlighted,
+                                isRedDay: false,
+                                isWeekendDimmed: isWeekend,
+                                dots: dots,
+                                tooltip: date.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+                            ) {
+                                if !isCurrentMonth {
+                                    monthOffset += dayOffset < 0 ? -1 : 1
+                                    selectedDate = dayStart
+                                } else {
+                                    selectedDate = (selectedStart == dayStart) ? nil : dayStart
                                 }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                         } else {
-                            Color.clear.frame(height: 24)
+                            Color.clear.frame(height: 38)
                         }
                     }
                 }
@@ -904,7 +902,7 @@ struct MonthCalendar: View {
 
             if let selectedStart {
                 HStack(spacing: 6) {
-                    Text(selectedStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    Text(selectedStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()))
                         .font(.caption.weight(.medium))
                     Text("·").foregroundStyle(.tertiary)
                     Text(CalendarDateHelper.relativeDayLabel(for: selectedStart, today: today, calendar: calendar))
@@ -934,7 +932,7 @@ struct MonthCalendar: View {
     }
 
     private var weekdaySymbols: [String] {
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let symbols = calendar.shortStandaloneWeekdaySymbols
         let start = calendar.firstWeekday - 1
         return Array(symbols[start...] + symbols[..<start])
     }

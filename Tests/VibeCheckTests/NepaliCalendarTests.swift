@@ -63,7 +63,9 @@ struct NepaliCalendarTests {
 
         #expect(NepaliCalendar.toDevanagariDigits(2083) == "२०८३")
         #expect(bs.menuBarLabel(script: .devanagari) == "१४ मंसिर")
+        #expect(bs.menuBarLabel(script: .devanagari, includeYear: true) == "१४ मंसिर २०८३")
         #expect(bs.menuBarLabel(script: .english) == "14 Mangsir")
+        #expect(bs.menuBarLabel(script: .english, includeYear: true) == "14 Mangsir 2083")
         #expect(bs.monthYearTitle(script: .devanagari) == "मंसिर २०८३")
         #expect(bs.monthYearTitle(script: .english) == "Mangsir 2083")
         #expect(bs.fullFormatted(adDate: ad, script: .devanagari, calendar: utcCalendar) == "सोमबार, १४ मंसिर २०८३")
@@ -73,6 +75,11 @@ struct NepaliCalendarTests {
         #expect(adRange.contains("2026"))
         let crossYearRange = NepaliCalendar.adMonthRangeTitle(bsYear: 2083, bsMonth: 9, calendar: utcCalendar)
         #expect(crossYearRange.contains("2026") && crossYearRange.contains("2027"))
+        let bsRange = NepaliCalendar.bsMonthRangeTitle(for: ad, script: .devanagari, calendar: utcCalendar)
+        #expect(bsRange.contains("कार्तिक") && bsRange.contains("मंसिर") && bsRange.contains("२०८३"))
+
+        let adWithYear = ClockFormatStyle(format: .dateTime, seconds: false, showYear: true).format(ad)
+        #expect(adWithYear.contains("2026"))
     }
 
     @Test func monthNavigationClampsCleanly() {
@@ -101,13 +108,71 @@ struct NepaliCalendarTests {
 
     @Test func settingsBackupIncludesNepaliCalendarKeys() {
         for key in [
+            "clockShowYearInMenuBar",
             "clockNepaliCalendarEnabled",
             "clockNepaliCalendarDefaultView",
             "clockNepaliScript",
             "clockNepaliDateInMenuBar",
+            "clockNepaliShowYearInMenuBar",
             "clockShowNepaliHolidays",
         ] {
             #expect(SettingsBackup.keys.contains(key))
         }
+    }
+
+    @Test func bundledDatasetLoadsAndValidates() throws {
+        let bundled = try #require(NepaliCalendarStore.loadBundled())
+        #expect(bundled.minYear == 2000)
+        #expect(bundled.maxYear == 2099)
+        #expect(bundled.finalizedThroughYear >= 2084)
+        #expect(!bundled.fixedHolidays.isEmpty)
+        #expect(!bundled.yearlyHolidays.isEmpty)
+
+        // Reject corrupt / truncated / oversized payloads cleanly.
+        #expect(throws: NepaliCalendarDatasetError.invalidJSON) {
+            _ = try NepaliCalendarDataset.decode(Data("not json".utf8))
+        }
+        #expect(throws: NepaliCalendarDatasetError.tooLarge) {
+            _ = try NepaliCalendarDataset.decode(Data(repeating: 0x20, count: NepaliCalendarDataset.maxPayloadBytes + 1))
+        }
+    }
+
+    @MainActor
+    @Test func updaterThrottleAndInjectedFetch() async throws {
+        let t0 = adDate(2026, 11, 30)
+        #expect(!NepaliCalendarUpdater.shouldAutoCheck(nepaliEnabled: false, updatesEnabled: true, last: nil, now: t0))
+        #expect(!NepaliCalendarUpdater.shouldAutoCheck(nepaliEnabled: true, updatesEnabled: false, last: nil, now: t0))
+        #expect(NepaliCalendarUpdater.shouldAutoCheck(nepaliEnabled: true, updatesEnabled: true, last: nil, now: t0))
+        #expect(!NepaliCalendarUpdater.shouldAutoCheck(nepaliEnabled: true, updatesEnabled: true, last: t0.addingTimeInterval(-3600), now: t0))
+        #expect(NepaliCalendarUpdater.shouldAutoCheck(nepaliEnabled: true, updatesEnabled: true, last: t0.addingTimeInterval(-8 * 24 * 3600), now: t0))
+
+        // Exercise check() with injected fetch returning bundled JSON (same version -> .upToDate).
+        let bundledURL = try #require(Bundle.module.url(forResource: "nepali-calendar", withExtension: "json"))
+        let bundledData = try Data(contentsOf: bundledURL)
+        let suiteName = "NepaliCalendarUpdaterTest-\(UUID().uuidString)"
+        let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { testDefaults.removePersistentDomain(forName: suiteName) }
+
+        let tempCache = FileManager.default.temporaryDirectory.appendingPathComponent("nepali-cal-test-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tempCache) }
+
+        let updater = NepaliCalendarUpdater.shared
+        let origFetch = updater.fetch
+        let origDefaults = updater.defaults
+        let origRepo = updater.repository
+        let origCache = updater.cacheURL
+        defer {
+            updater.fetch = origFetch
+            updater.defaults = origDefaults
+            updater.repository = origRepo
+            updater.cacheURL = origCache
+        }
+        updater.fetch = { _ in (bundledData, 200) }
+        updater.defaults = testDefaults
+        updater.repository = "saroj-shahi/vibecheck"
+        updater.cacheURL = tempCache
+
+        await updater.check(automatic: false)
+        #expect(updater.state == .upToDate)
     }
 }

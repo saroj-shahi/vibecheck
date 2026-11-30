@@ -36,25 +36,26 @@ enum ClockFormat: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    func template(seconds: Bool) -> String {
+    func template(seconds: Bool, showYear: Bool = false) -> String {
         let s = seconds ? "ss" : ""
+        let y = showYear ? "yyyy" : ""
         switch self {
-        case .time: return "jmm\(s)"
-        case .dayTime: return "EEEjmm\(s)"
-        case .dateTime: return "EEEdMMMjmm\(s)"
-        case .time24: return "HHmm\(s)"
-        case .custom: return "EEEjmm\(s)"
+        case .time: return "\(y)jmm\(s)"
+        case .dayTime: return "EEE\(y)jmm\(s)"
+        case .dateTime: return "EEEdMMM\(y)jmm\(s)"
+        case .time24: return "\(y)HHmm\(s)"
+        case .custom: return "EEE\(y)jmm\(s)"
         }
     }
 
-    func formatter(seconds: Bool, customFormat: String = "") -> DateFormatter {
+    func formatter(seconds: Bool, customFormat: String = "", showYear: Bool = false) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = .current
         let trimmed = customFormat.trimmingCharacters(in: .whitespacesAndNewlines)
         if self == .custom, !trimmed.isEmpty {
             formatter.dateFormat = trimmed
         } else {
-            formatter.setLocalizedDateFormatFromTemplate(template(seconds: seconds))
+            formatter.setLocalizedDateFormatFromTemplate(template(seconds: seconds, showYear: showYear))
         }
         return formatter
     }
@@ -75,21 +76,22 @@ struct ClockFormatStyle: FormatStyle {
     let seconds: Bool
     var customFormat: String = ""
     var showWeekNumber: Bool = false
+    var showYear: Bool = false
 
     func format(_ value: Date) -> String {
-        let base = Self.cache(format, seconds, customFormat).string(from: value)
+        let base = Self.cache(format, seconds, customFormat, showYear).string(from: value)
         guard showWeekNumber else { return base }
         let week = CalendarDateHelper.weekNumber(for: value)
         return "W\(week) \(base)"
     }
 
-    private static func cache(_ format: ClockFormat, _ seconds: Bool, _ customFormat: String) -> DateFormatter {
+    private static func cache(_ format: ClockFormat, _ seconds: Bool, _ customFormat: String, _ showYear: Bool) -> DateFormatter {
         // DateFormatter is expensive to create; reuse one per format. The lock makes the cache safe when
         // SwiftUI formats off the main thread (formatting itself is thread-safe on macOS 10.9+).
-        let key = "\(format.rawValue)-\(seconds)-\(format == .custom ? customFormat : "")"
+        let key = "\(format.rawValue)-\(seconds)-\(showYear)-\(format == .custom ? customFormat : "")"
         return formatters.withLock { cache in
             if let cached = cache[key] { return cached }
-            let made = format.formatter(seconds: seconds, customFormat: customFormat)
+            let made = format.formatter(seconds: seconds, customFormat: customFormat, showYear: showYear)
             cache[key] = made
             return made
         }

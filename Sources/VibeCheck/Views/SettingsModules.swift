@@ -410,7 +410,8 @@ private struct ClockSections: View {
                         if format == .custom {
                             Text(format.title).tag(format)
                         } else {
-                            Text(format.formatter(seconds: settings.clock.showSeconds).string(from: Date())).tag(format)
+                            Text(format.formatter(seconds: settings.clock.showSeconds,
+                                                  showYear: settings.clock.showYearInMenuBar).string(from: Date())).tag(format)
                         }
                     }
                 }
@@ -426,6 +427,7 @@ private struct ClockSections: View {
                 }
                 if settings.clock.format != .custom {
                     Toggle("Show seconds", isOn: $settings.clock.showSeconds)
+                    Toggle("Show year in menu bar", isOn: $settings.clock.showYearInMenuBar)
                 }
                 Toggle("Show week number in menu bar", isOn: $settings.clock.showWeekNumberInMenuBar)
                 Toggle("Show week numbers in calendar", isOn: $settings.clock.showWeekNumbersInCalendar)
@@ -457,19 +459,24 @@ private struct ClockSections: View {
                     }
                     Toggle("Open calendar in BS view by default", isOn: $settings.clock.nepaliCalendarDefaultView)
                     Toggle("Show BS date in menu bar", isOn: $settings.clock.nepaliDateInMenuBar)
-                    if settings.clock.nepaliDateInMenuBar, let todayBS = NepaliCalendar.from(adDate: Date()) {
-                        LabeledContent("Menu bar preview") {
-                            Text(todayBS.menuBarLabel(script: settings.clock.nepaliScript))
-                                .font(.callout.weight(.medium))
-                                .foregroundStyle(.secondary)
+                    if settings.clock.nepaliDateInMenuBar {
+                        Toggle("Show BS year in menu bar", isOn: $settings.clock.nepaliShowYearInMenuBar)
+                        if let todayBS = NepaliCalendar.from(adDate: Date()) {
+                            LabeledContent("Menu bar preview") {
+                                Text(todayBS.menuBarLabel(script: settings.clock.nepaliScript,
+                                                          includeYear: settings.clock.nepaliShowYearInMenuBar))
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Toggle("Highlight Nepal public holidays & festivals", isOn: $settings.clock.showNepaliHolidays)
+                    nepaliCalendarDataRow
                 }
             } header: {
                 Text("Nepali Calendar (BS)")
             } footer: {
-                Text("Adds an offline Bikram Sambat calendar (BS 2000–2099) with AD sub-dates, Saturday & Nepal holiday highlights, festival countdowns, and a BS ⇄ AD date converter inside Date & Time.").settingsFooter()
+                Text("Reads bundled offline Panchanga data (BS 2000–2099) and checks GitHub once a week when app updates are enabled so newly finalized BS years and holidays arrive without an app update.").settingsFooter()
             }
 
             Section {
@@ -535,6 +542,39 @@ private struct ClockSections: View {
 
     private var matches: [CityEntry] {
         CityIndex.search(search, limit: 8)
+    }
+
+    private var nepaliCalendarDataRow: some View {
+        let updater = NepaliCalendarUpdater.shared
+        return LabeledContent("Panchanga data") {
+            HStack(spacing: 8) {
+                switch updater.state {
+                case .idle:
+                    Text("Finalized through BS \(updater.finalizedThroughYear)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .checking:
+                    ProgressView().controlSize(.small)
+                case .upToDate:
+                    Text("Up to date (BS \(updater.finalizedThroughYear))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .updated(let year):
+                    Text("Updated through BS \(year)")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                case .failed(let message):
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Check Now") {
+                    Task { await updater.check(automatic: false) }
+                }
+                .controlSize(.small)
+                .disabled(updater.state == .checking)
+            }
+        }
     }
 }
 

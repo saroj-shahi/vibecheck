@@ -95,6 +95,7 @@ fi
 
 # The icon is rendered from branding/svg by scripts/render_brand.swift and committed.
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Sources/VibeCheck/Resources/nepali-calendar.json "$APP/Contents/Resources/nepali-calendar.json"
 
 # Assets.car: the Liquid Glass icon (macOS 26+; CFBundleIconName in Info.plist points at it, macOS 14-15 keep
 # using AppIcon.icns above) and the vibe ring's custom SF Symbols (Resources/Symbols.xcassets, written by

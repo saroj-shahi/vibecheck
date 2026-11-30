@@ -13,7 +13,10 @@ let package = Package(
             dependencies: ["VibeCheckShared"],
             path: "Sources/VibeCheck",
             exclude: ["Resources/AppShortcuts.xcstrings"], // compiled by build.sh straight into the app
-            resources: [.process("Resources/Localizable.xcstrings")],
+            resources: [
+                .process("Resources/Localizable.xcstrings"),
+                .copy("Resources/nepali-calendar.json"),
+            ],
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedFramework("SystemConfiguration"),

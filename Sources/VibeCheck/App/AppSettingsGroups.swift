@@ -97,6 +97,9 @@ final class ClockGroup {
     var showWeekNumberInMenuBar: Bool {
         didSet { writer.save(showWeekNumberInMenuBar, "clockShowWeekNumberInMenuBar", structural: true) }
     }
+    var showYearInMenuBar: Bool {
+        didSet { writer.save(showYearInMenuBar, "clockShowYearInMenuBar", structural: true) }
+    }
     var showWeekNumbersInCalendar: Bool {
         didSet { writer.save(showWeekNumbersInCalendar, "clockShowWeekNumbersInCalendar", structural: false) }
     }
@@ -115,6 +118,10 @@ final class ClockGroup {
     /// Show the compact BS date badge (e.g. `१४ मंसिर` / `14 Mangsir`) beside the Date & Time menu bar item.
     var nepaliDateInMenuBar: Bool {
         didSet { writer.save(nepaliDateInMenuBar, "clockNepaliDateInMenuBar", structural: true) }
+    }
+    /// Include the BS year in the menu bar BS date badge (e.g. `१४ मंसिर २०८३` / `14 Mangsir 2083`).
+    var nepaliShowYearInMenuBar: Bool {
+        didSet { writer.save(nepaliShowYearInMenuBar, "clockNepaliShowYearInMenuBar", structural: true) }
     }
     /// Highlight Nepal public holidays in red and show upcoming festivals/holidays.
     var showNepaliHolidays: Bool {
@@ -260,11 +267,13 @@ final class ClockGroup {
         customFormat = defaults.string(forKey: "clockCustomFormat") ?? "EEE d MMM HH:mm"
         showSeconds = defaults.bool(forKey: "clockShowSeconds")
         showWeekNumberInMenuBar = defaults.bool(forKey: "clockShowWeekNumberInMenuBar")
+        showYearInMenuBar = defaults.bool(forKey: "clockShowYearInMenuBar")
         showWeekNumbersInCalendar = defaults.bool(forKey: "clockShowWeekNumbersInCalendar")
         nepaliCalendarEnabled = defaults.bool(forKey: "clockNepaliCalendarEnabled")
         nepaliCalendarDefaultView = defaults.object(forKey: "clockNepaliCalendarDefaultView") as? Bool ?? true
         nepaliScript = defaults.string(forKey: "clockNepaliScript").flatMap(NepaliScript.init(rawValue:)) ?? .devanagari
         nepaliDateInMenuBar = defaults.bool(forKey: "clockNepaliDateInMenuBar")
+        nepaliShowYearInMenuBar = defaults.bool(forKey: "clockNepaliShowYearInMenuBar")
         showNepaliHolidays = defaults.object(forKey: "clockShowNepaliHolidays") as? Bool ?? true
         calendarIconStyle = defaults.string(forKey: "clockCalendarIconStyle").flatMap(CalendarIconStyle.init(rawValue:)) ?? .day
         let savedPanelH = defaults.double(forKey: "clockPanelHeight")
@@ -306,7 +315,7 @@ final class ClockGroup {
 
     var formatStyle: ClockFormatStyle {
         ClockFormatStyle(format: format, seconds: showSeconds, customFormat: customFormat,
-                         showWeekNumber: showWeekNumberInMenuBar)
+                         showWeekNumber: showWeekNumberInMenuBar, showYear: showYearInMenuBar)
     }
 
     var menuBarWorldClocks: [WorldClock] {
@@ -329,13 +338,14 @@ final class ClockGroup {
         return ceil((sample as NSString).size(withAttributes: [.font: font]).width) + 2
     }
 
-    /// Fixed width that fits the widest BS date in the active script (`३२ कार्तिक` / `32 Shrawan`), so the menu bar never jiggles.
+    /// Fixed width that fits the widest BS date in the active script (`३२ कार्तिक २०८३` / `32 Shrawan 2083`), so the menu bar never jiggles.
     var nepaliDateWidth: CGFloat {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         let months = nepaliScript == .devanagari ? NepaliCalendar.devanagariMonths : NepaliCalendar.englishMonths
         let daySample = NepaliCalendar.formatNumber(32, script: nepaliScript)
+        let yearSuffix = nepaliShowYearInMenuBar ? " \(NepaliCalendar.formatNumber(2088, script: nepaliScript))" : ""
         let maxW = months.map { month in
-            ceil(("\(daySample) \(month)" as NSString).size(withAttributes: [.font: font]).width)
+            ceil(("\(daySample) \(month)\(yearSuffix)" as NSString).size(withAttributes: [.font: font]).width)
         }.max() ?? 64
         return maxW + 4
     }

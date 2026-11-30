@@ -318,7 +318,8 @@ struct MenuBarLabel: View {
             }
             if settings.clock.nepaliCalendarEnabled && settings.clock.nepaliDateInMenuBar,
                let bsToday = NepaliCalendar.from(adDate: now) {
-                Text(bsToday.menuBarLabel(script: settings.clock.nepaliScript))
+                Text(bsToday.menuBarLabel(script: settings.clock.nepaliScript,
+                                          includeYear: settings.clock.nepaliShowYearInMenuBar))
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .lineLimit(1)
                     .frame(width: settings.clock.nepaliDateWidth, alignment: .center)
