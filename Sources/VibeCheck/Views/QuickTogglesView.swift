@@ -1,13 +1,20 @@
 import SwiftUI
 
 /// Quick controls on the deck home. Row 1: three equal buttons, Mic mute, Bluetooth and Share Vibe Card.
-/// Below: volume and brightness sliders, each shown only when this Mac can set it. (Empty Trash lives in
-/// the ⌘K palette only.) A toggle that fails shakes; its symbol swaps with a replace transition.
+/// Below: connected Bluetooth devices with battery, sound output selector + per-output volume sliders,
+/// and display brightness slider. A toggle that fails shakes; its symbol swaps with a replace transition.
 struct QuickTogglesView: View {
     @Environment(DeckModel.self) private var model
+    @Environment(SystemStats.self) private var stats
     private let actions = QuickActions.shared
     private let volume = SystemVolume.shared
     private let brightness = DisplayBrightness.shared
+    @State private var showSoundOutputs = false
+    @State private var bluetoothDevicesCollapsed = false
+
+    private var showsBluetoothDevices: Bool {
+        actions.bluetoothOn != false && !stats.devices.isEmpty
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -28,16 +35,11 @@ struct QuickTogglesView: View {
                     VibeCardWindow.show(stats: stats)
                 }
             }
-            if volume.isAvailable {
-                LevelRow(value: volume.volume, spokenLabel: String(localized: "Volume"),
-                         spokenValue: LevelMath.volumeSpoken(volume: volume.volume, muted: volume.isMuted),
-                         dimmed: volume.isMuted,
-                         set: { volume.setVolume($0) }, editing: { editing in volume.isEditing = editing; if !editing { volume.refresh() } }) {
-                    LevelIcon(symbol: LevelMath.speakerSymbol(volume: volume.volume, muted: volume.isMuted),
-                              enabled: volume.canMute,
-                              spoken: volume.isMuted ? String(localized: "Unmute") : String(localized: "Mute"),
-                              help: volume.isMuted ? "Unmute" : "Mute") { volume.toggleMute() }
-                }
+            if showsBluetoothDevices {
+                BluetoothDevicesCard(devices: stats.devices, collapsed: $bluetoothDevicesCollapsed)
+            }
+            if volume.isAvailable || !volume.outputs.isEmpty {
+                SoundOutputCard(volume: volume, expanded: $showSoundOutputs)
             }
             if brightness.isAvailable {
                 LevelRow(value: brightness.brightness, spokenLabel: String(localized: "Display brightness"),
@@ -56,6 +58,8 @@ struct QuickTogglesView: View {
             }
         }
         .animation(Deck.animation, value: actions.failure)
+        .animation(Deck.animation, value: showSoundOutputs)
+        .animation(Deck.animation, value: bluetoothDevicesCollapsed)
         .onAppear {
             actions.refresh()
             volume.start()
@@ -65,6 +69,234 @@ struct QuickTogglesView: View {
             volume.stop()
             brightness.isEditing = false
         }
+    }
+}
+
+/// Connected Bluetooth devices with battery levels shown directly in the main deck modal.
+private struct BluetoothDevicesCard: View {
+    let devices: [DeviceBattery]
+    @Binding var collapsed: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                collapsed.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text("Bluetooth Devices")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text("\(devices.count)")
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                    Spacer()
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(collapsed ? "Show connected Bluetooth devices" : "Hide connected Bluetooth devices")
+
+            if !collapsed {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(devices) { device in
+                        HStack(spacing: 7) {
+                            Image(systemName: device.symbol)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 16)
+                            Text(device.name)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            Spacer(minLength: 6)
+                            if device.levels.isEmpty {
+                                Text("Connected")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.tertiary)
+                            } else {
+                                HStack(spacing: 6) {
+                                    ForEach(Array(device.levels.enumerated()), id: \.offset) { _, level in
+                                        HStack(spacing: 3) {
+                                            if !level.label.isEmpty {
+                                                Text(level.label)
+                                                    .font(.system(size: 10, weight: .medium))
+                                                    .foregroundStyle(.tertiary)
+                                            }
+                                            Image(systemName: DeviceBattery.batterySymbol(for: level.percent))
+                                                .font(.system(size: 11, weight: .medium))
+                                                .foregroundStyle(Self.batteryColor(for: level.percent))
+                                            Text("\(level.percent)%")
+                                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                                .foregroundStyle(level.percent <= 15 ? Color.red : Color.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.55)))
+    }
+
+    private static func batteryColor(for percent: Int) -> Color {
+        if percent <= 15 { return .red }
+        if percent <= 35 { return .orange }
+        return .green
+    }
+}
+
+/// Sound output header + active volume slider, expanding to switch outputs and adjust volume for each output.
+private struct SoundOutputCard: View {
+    let volume: SystemVolume
+    @Binding var expanded: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let active = volume.defaultOutput {
+                Button {
+                    if !volume.outputs.isEmpty { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: active.symbol)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 14)
+                        Text(active.name)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 6)
+                        if volume.outputs.count > 1 {
+                            Text("\(volume.outputs.count)")
+                                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                        }
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(expanded ? "Hide sound outputs" : "Show sound outputs and per-device volume")
+            }
+
+            if expanded, !volume.outputs.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(volume.outputs) { output in
+                        SoundOutputDeviceRow(output: output, volume: volume)
+                    }
+                }
+                .padding(.top, 2)
+            } else if volume.isAvailable {
+                HStack(spacing: 8) {
+                    LevelIcon(symbol: LevelMath.speakerSymbol(volume: volume.volume, muted: volume.isMuted),
+                              enabled: volume.canMute,
+                              spoken: volume.isMuted ? String(localized: "Unmute") : String(localized: "Mute"),
+                              help: volume.isMuted ? "Unmute" : "Mute") { volume.toggleMute() }
+                    Slider(value: Binding(get: { volume.volume }, set: { volume.setVolume($0) }), in: 0...1) { editing in
+                        volume.isEditing = editing
+                        if !editing { volume.refresh() }
+                    }
+                    .controlSize(.mini)
+                    .opacity(volume.isMuted ? 0.5 : 1)
+                    .accessibilityLabel(String(localized: "Volume"))
+                    .accessibilityValue(LevelMath.volumeSpoken(volume: volume.volume, muted: volume.isMuted))
+                    Text(LevelMath.percentText(volume.volume))
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+            } else if volume.defaultOutput != nil {
+                Text("Fixed volume output")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.55)))
+    }
+}
+
+/// One sound output device row: click the name to make it active, and adjust its own volume/mute inline.
+private struct SoundOutputDeviceRow: View {
+    let output: AudioOutputDevice
+    let volume: SystemVolume
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                volume.selectOutput(output.id)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: output.symbol)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(output.isDefault ? Color.accentColor : Color.secondary)
+                        .frame(width: 16)
+                    Text(output.name)
+                        .font(.system(size: 11.5, weight: output.isDefault ? .semibold : .medium))
+                        .foregroundStyle(output.isDefault ? Color.primary : Color.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 6)
+                    if output.isDefault {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
+                    } else if !output.canSetVolume {
+                        Text("Fixed")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(output.isDefault ? "Current sound output" : "Switch sound output to \(output.name)")
+
+            if let level = output.volume {
+                let muted = output.isMuted ?? false
+                HStack(spacing: 8) {
+                    LevelIcon(symbol: LevelMath.speakerSymbol(volume: level, muted: muted),
+                              enabled: output.canMute,
+                              spoken: muted ? String(localized: "Unmute \(output.name)") : String(localized: "Mute \(output.name)"),
+                              help: muted ? "Unmute" : "Mute") { volume.toggleMute(for: output.id) }
+                    Slider(value: Binding(get: { level }, set: { volume.setVolume($0, for: output.id) }), in: 0...1) { editing in
+                        volume.editingDeviceID = editing ? output.id : nil
+                        if !editing { volume.refresh() }
+                    }
+                    .controlSize(.mini)
+                    .opacity(muted ? 0.5 : 1)
+                    .accessibilityLabel(output.name)
+                    .accessibilityValue(LevelMath.volumeSpoken(volume: level, muted: muted))
+                    Text(LevelMath.percentText(level))
+                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .padding(.vertical, 3)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(output.isDefault ? Color.accentColor.opacity(0.10) : Color.clear)
+        )
     }
 }
 

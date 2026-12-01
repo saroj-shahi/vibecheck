@@ -86,4 +86,52 @@ struct DeckPlacementTests {
         #expect(!DeckController.isInMenuBar(NSRect(x: 817, y: 1500, width: 46, height: 22), screen: screen, visible: visible))
         #expect(!DeckController.isInMenuBar(NSRect(x: 3000, y: 2224, width: 46, height: 22), screen: screen, visible: visible))
     }
+
+    @Test func outsideClickDismissalRules() {
+        let panel = NSRect(x: 700, y: 500, width: 312, height: 400)
+        let cpuButton = NSRect(x: 820, y: 906, width: 54, height: 28)
+
+        // Clicking anywhere outside the panel and status items closes the popover.
+        #expect(DeckController.shouldCloseOnMouseDown(
+            screenPoint: NSPoint(x: 200, y: 300),
+            isLeftClick: true,
+            panelFrame: panel,
+            isInsidePanelOrChildWindow: false,
+            statusButtonRects: [cpuButton]
+        ))
+
+        // Clicking inside the panel or an owned child popover does not close.
+        #expect(!DeckController.shouldCloseOnMouseDown(
+            screenPoint: NSPoint(x: 750, y: 600),
+            isLeftClick: true,
+            panelFrame: panel,
+            isInsidePanelOrChildWindow: false,
+            statusButtonRects: [cpuButton]
+        ))
+        #expect(!DeckController.shouldCloseOnMouseDown(
+            screenPoint: NSPoint(x: 650, y: 600),
+            isLeftClick: true,
+            panelFrame: panel,
+            isInsidePanelOrChildWindow: true,
+            statusButtonRects: [cpuButton]
+        ))
+
+        // Left-clicking a status item button defers to toggle() so clicking the active icon closes instead of reopening.
+        #expect(!DeckController.shouldCloseOnMouseDown(
+            screenPoint: NSPoint(x: 840, y: 920),
+            isLeftClick: true,
+            panelFrame: panel,
+            isInsidePanelOrChildWindow: false,
+            statusButtonRects: [cpuButton]
+        ))
+
+        // Right-clicking a status item still dismisses immediately.
+        #expect(DeckController.shouldCloseOnMouseDown(
+            screenPoint: NSPoint(x: 840, y: 920),
+            isLeftClick: false,
+            panelFrame: panel,
+            isInsidePanelOrChildWindow: false,
+            statusButtonRects: [cpuButton]
+        ))
+    }
 }

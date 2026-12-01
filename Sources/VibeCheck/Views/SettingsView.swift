@@ -169,6 +169,13 @@ struct SettingsView: View {
         .onChange(of: router.section) { old, new in
             if new == nil, let old { router.section = old }
         }
+        .onChange(of: columnVisibility) { _, _ in
+            DispatchQueue.main.async {
+                if let window = NSApp.windows.first(where: { $0.identifier == AppDelegate.settingsWindowID }) {
+                    AppDelegate.clearSettingsSplitSeparators(in: window)
+                }
+            }
+        }
         .onChange(of: router.query) { _, _ in
             selectedHitIndex = 0
         }
@@ -1198,7 +1205,7 @@ private struct AboutSettings: View {
     }
 
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.11"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.12"
     }
 
     @ViewBuilder private var updateStatus: some View {

@@ -283,7 +283,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let launchedAt = Date()
     let settings = AppSettings.shared
     private let alerts = AlertEngine()
-    lazy var deck = DeckController(stats: stats, settings: settings)
+    lazy var deck: DeckController = {
+        let controller = DeckController(stats: stats, settings: settings)
+        controller.statusItemButtons = { [weak self] in
+            guard let self else { return [] }
+            return (Array(self.items.values) + [self.combinedItem, self.vibeItem, self.keepAwakeItem, self.nextEventItem].compactMap { $0 })
+                .compactMap(\.button)
+        }
+        return controller
+    }()
     private(set) var items: [Module: StatusItemController] = [:]
     private(set) var combinedItem: StatusItemController?
     /// The standalone ring shown with separate items.
@@ -883,10 +891,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.collectionBehavior.insert(.fullScreenNone)
             let toolbar = NSToolbar(identifier: "VibeCheckSettingsToolbar")
             toolbar.displayMode = .iconOnly
-            toolbar.showsBaselineSeparator = true
+            toolbar.showsBaselineSeparator = false
             window.toolbar = toolbar
             window.toolbarStyle = .unified
-            window.titlebarSeparatorStyle = .automatic
+            window.titlebarSeparatorStyle = .none
+            window.titlebarAppearsTransparent = true
             window.setContentSize(NSSize(width: 960, height: 680))
             window.isReleasedWhenClosed = false
             window.center()
@@ -901,7 +910,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             NSApp.activate(ignoringOtherApps: true)
             self?.settingsWindow?.makeKeyAndOrderFront(nil)
+            if let window = self?.settingsWindow {
+                Self.clearSettingsSplitSeparators(in: window)
+            }
         }
+    }
+
+    /// Removes harsh pure-black titlebar and split-view divider lines that AppKit draws around
+    /// `NavigationSplitView` inside a manually created `NSWindow` in Dark Mode.
+    static func clearSettingsSplitSeparators(in window: NSWindow) {
+        window.titlebarSeparatorStyle = .none
+        window.titlebarAppearsTransparent = true
+        window.toolbar?.showsBaselineSeparator = false
+        func visit(_ view: NSView) {
+            if let splitView = view as? NSSplitView,
+               let splitVC = splitView.delegate as? NSSplitViewController {
+                for item in splitVC.splitViewItems {
+                    item.titlebarSeparatorStyle = .none
+                }
+            }
+            let typeName = String(describing: type(of: view))
+            if typeName.contains("SplitDividerView") {
+                for sub in view.subviews {
+                    sub.alphaValue = 0
+                }
+                view.alphaValue = 0
+            }
+            for sub in view.subviews { visit(sub) }
+        }
+        if let content = window.contentView { visit(content) }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        Self.clearSettingsSplitSeparators(in: window)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        Self.clearSettingsSplitSeparators(in: window)
     }
 
     func windowWillClose(_ notification: Notification) {

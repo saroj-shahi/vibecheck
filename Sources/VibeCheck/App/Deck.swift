@@ -190,6 +190,9 @@ final class DeckController: NSObject {
     private var isClosing = false
     /// Set by `--deck-demo` so stray clicks elsewhere don't dismiss the deck mid-demo.
     var ignoresOutsideClicks = false
+    /// Returns all visible status bar buttons owned by the app so mouse-down dismissal can defer
+    /// left-clicks on status items to their button actions (`toggle` / `open` / `close`).
+    var statusItemButtons: () -> [NSStatusBarButton] = { [] }
 
     var isVisible: Bool { panel.isVisible && !isClosing }
     var route: DeckRoute { model.route }
@@ -311,9 +314,9 @@ final class DeckController: NSObject {
 
     // MARK: Showing and hiding
 
-    /// Status item click: open on `route`, switch to it, or close if it's already showing there.
+    /// Status item click: close if the deck is already anchored to this button, otherwise open or switch.
     func toggle(from button: NSStatusBarButton, route: DeckRoute) {
-        if isVisible, anchor === button, model.route == route || route == .home {
+        if isVisible, anchor === button {
             close()
         } else {
             open(from: button, route: route)
@@ -507,9 +510,27 @@ final class DeckController: NSObject {
 
     private func installMonitors() {
         removeMonitors()
-        if !ignoresOutsideClicks, let clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
-        }) { monitors.append(clicks) }
+        if !ignoresOutsideClicks {
+            let mouseMask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+            if let globalClicks = NSEvent.addGlobalMonitorForEvents(matching: mouseMask, handler: { [weak self] event in
+                let isLeft = event.type == .leftMouseDown
+                MainActor.assumeIsolated {
+                    self?.handleOutsideMouseDown(screenPoint: NSEvent.mouseLocation, window: nil, isLeftClick: isLeft)
+                }
+            }) { monitors.append(globalClicks) }
+            if let localClicks = NSEvent.addLocalMonitorForEvents(matching: mouseMask, handler: { [weak self] event in
+                let isLeft = event.type == .leftMouseDown
+                let window = event.window
+                MainActor.assumeIsolated {
+                    self?.handleOutsideMouseDown(screenPoint: NSEvent.mouseLocation, window: window, isLeftClick: isLeft)
+                }
+                return event
+            }) { monitors.append(localClicks) }
+            NotificationCenter.default.addObserver(self, selector: #selector(appResigned),
+                                                   name: NSApplication.didResignActiveNotification, object: nil)
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(anotherAppActivated(_:)),
+                                                              name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        }
         if let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             // Copy the plain values out so nothing non-Sendable crosses into the main-actor call.
             let key = KeyPress(code: event.keyCode, characters: event.charactersIgnoringModifiers,
@@ -517,19 +538,82 @@ final class DeckController: NSObject {
             let handled = MainActor.assumeIsolated { self?.handleKey(key) ?? false }
             return handled ? nil : event
         }) { monitors.append(keys) }
-        if !ignoresOutsideClicks {
-            NotificationCenter.default.addObserver(self, selector: #selector(appResigned),
-                                                   name: NSApplication.didResignActiveNotification, object: nil)
-        }
     }
 
     private func removeMonitors() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
         NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.removeObserver(self, name: NSWorkspace.didActivateApplicationNotification, object: nil)
     }
 
     @objc private func appResigned() { close() }
+
+    @objc private func anotherAppActivated(_ notification: Notification) {
+        let activated = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        guard activated != NSRunningApplication.current else { return }
+        close()
+    }
+
+    private func handleOutsideMouseDown(screenPoint: NSPoint, window: NSWindow?, isLeftClick: Bool) {
+        guard isVisible else { return }
+        let buttons = allStatusItemButtons()
+        if isLeftClick, let window, buttons.contains(where: { $0.window === window }) {
+            return
+        }
+        let buttonRects = buttons.compactMap { button -> NSRect? in
+            guard let win = button.window else { return nil }
+            return win.convertToScreen(button.convert(button.bounds, to: nil)).insetBy(dx: -2, dy: -6)
+        }
+        if Self.shouldCloseOnMouseDown(
+            screenPoint: screenPoint,
+            isLeftClick: isLeftClick,
+            panelFrame: panel.frame,
+            isInsidePanelOrChildWindow: isPanelOrOwnedWindow(window),
+            statusButtonRects: buttonRects
+        ) {
+            close()
+        }
+    }
+
+    private func allStatusItemButtons() -> [NSStatusBarButton] {
+        var buttons = statusItemButtons()
+        if let anchor, !buttons.contains(where: { $0 === anchor }) {
+            buttons.append(anchor)
+        }
+        return buttons
+    }
+
+    private func isPanelOrOwnedWindow(_ window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        if window === panel { return true }
+        var current = window.parent
+        while let parent = current {
+            if parent === panel { return true }
+            current = parent.parent
+        }
+        if panel.childWindows?.contains(where: { $0 === window }) == true { return true }
+        let name = window.className
+        return name.contains("MenuWindow") || name.contains("PopoverWindow")
+    }
+
+    /// Pure decision for whether a mouse-down should dismiss the deck.
+    /// Left-clicks on our own status bar buttons are deferred to their button action so clicking the
+    /// active icon toggles closed cleanly instead of closing on mouse-down and reopening on mouse-up.
+    nonisolated static func shouldCloseOnMouseDown(
+        screenPoint: NSPoint,
+        isLeftClick: Bool,
+        panelFrame: NSRect,
+        isInsidePanelOrChildWindow: Bool,
+        statusButtonRects: [NSRect]
+    ) -> Bool {
+        if isInsidePanelOrChildWindow { return false }
+        if panelFrame.contains(screenPoint) { return false }
+        if isLeftClick, statusButtonRects.contains(where: { $0.contains(screenPoint) }) {
+            return false
+        }
+        return true
+    }
 
     struct KeyPress: Sendable {
         let code: UInt16
@@ -652,7 +736,7 @@ final class DeckController: NSObject {
         let wantsNetwork = visible && model.route == .module(.network)
         let wantsSensors = visible && model.route == .module(.sensors)
         let wantsPower = visible && [.module(.cpu), .module(.gpu)].contains(model.route)
-        let wantsDevices = visible && model.route == .module(.battery)
+        let wantsDevices = visible && [.home, .module(.battery)].contains(model.route)
         stats.processInterval = model.route == .home ? 5 : 0
         if wantsSensors != holdsSensorDemand {
             stats.sensorDemand = max(0, stats.sensorDemand + (wantsSensors ? 1 : -1))

@@ -1,3 +1,4 @@
+import CoreAudio
 import CoreGraphics
 import Testing
 @testable import VibeCheck
@@ -118,6 +119,47 @@ struct QuickControlsTests {
         model.stop()
     }
 
+    @Test func multiOutputSelectionAndPerDeviceVolume() {
+        let speakers = AudioOutputDevice(
+            id: 10, name: "MacBook Pro Speakers", transportType: kAudioDeviceTransportTypeBuiltIn,
+            isDefault: true, volume: 0.5, isMuted: false
+        )
+        let airpods = AudioOutputDevice(
+            id: 20, name: "AirPods Pro", transportType: kAudioDeviceTransportTypeBluetooth,
+            isDefault: false, volume: 0.7, isMuted: true
+        )
+        let hdmi = AudioOutputDevice(
+            id: 30, name: "LG UltraFine", transportType: kAudioDeviceTransportTypeHDMI,
+            isDefault: false, volume: nil, isMuted: nil
+        )
+        let fake = FakeMultiOutputVolume(outputs: [speakers, airpods, hdmi])
+        let model = SystemVolume(backend: fake)
+        model.refresh()
+
+        #expect(model.outputs.count == 3)
+        #expect(model.defaultOutput?.id == 10)
+        #expect(speakers.symbol == "laptopcomputer")
+        #expect(airpods.symbol == "airpodspro")
+        #expect(hdmi.symbol == "display")
+
+        // Adjust non-default device volume independently (unmuting it when raised).
+        model.setVolume(0.85, for: 20)
+        #expect(model.outputs.first { $0.id == 20 }?.volume == 0.85)
+        #expect(model.outputs.first { $0.id == 20 }?.isMuted == false)
+        #expect(model.volume == 0.5) // default output unchanged
+
+        // Mute a specific output independently.
+        model.toggleMute(for: 20)
+        #expect(model.outputs.first { $0.id == 20 }?.isMuted == true)
+        #expect(!model.isMuted)
+
+        // Switch default output to AirPods Pro.
+        model.selectOutput(20)
+        #expect(model.defaultOutput?.id == 20)
+        #expect(model.volume == 0.85)
+        #expect(model.isMuted == true)
+    }
+
     // MARK: Brightness
 
     @Test func brightnessAvailability() {
@@ -178,6 +220,25 @@ struct QuickControlsTests {
         #expect(BluetoothTap.spoken(poweredOn: nil) == "Bluetooth")
         #expect(BluetoothTap.deniedMessage.contains("Privacy & Security"))
     }
+
+    @Test func bluetoothBatterySymbolsAndBLEMerge() {
+        #expect(DeviceBattery.batterySymbol(for: 5) == "battery.0percent")
+        #expect(DeviceBattery.batterySymbol(for: 25) == "battery.25percent")
+        #expect(DeviceBattery.batterySymbol(for: 50) == "battery.50percent")
+        #expect(DeviceBattery.batterySymbol(for: 75) == "battery.75percent")
+        #expect(DeviceBattery.batterySymbol(for: 100) == "battery.100percent")
+
+        let devices = [
+            DeviceBattery(name: "MX Master 2S", kind: "Mouse", levels: []),
+            DeviceBattery(name: "OnePlus Nord Buds 2", kind: "Headset", levels: [("", 100)]),
+        ]
+        let merged = DeviceBatteryMonitor.mergeBLELevels(["mx master 2s": 70, "OnePlus Nord Buds 2": 50], into: devices)
+        #expect(merged[0].levels.count == 1)
+        #expect(merged[0].levels[0].percent == 70)
+        // Existing profiler/HID reading is preserved over BLE fallback.
+        #expect(merged[1].levels.count == 1)
+        #expect(merged[1].levels[0].percent == 100)
+    }
 }
 
 @MainActor
@@ -200,6 +261,49 @@ private final class FakeVolume: VolumeBackend {
     func startObserving(_ onChange: @escaping @MainActor () -> Void) { observing = true; self.onChange = onChange }
     func stopObserving() { observing = false; onChange = nil }
     func fire() { onChange?() }
+}
+
+@MainActor
+private final class FakeMultiOutputVolume: VolumeBackend {
+    var outputs: [AudioOutputDevice]
+
+    init(outputs: [AudioOutputDevice]) {
+        self.outputs = outputs
+    }
+
+    private var defaultIndex: Int? { outputs.firstIndex(where: \.isDefault) }
+
+    func readVolume() -> Double? { defaultIndex.flatMap { outputs[$0].volume } }
+    func readMuted() -> Bool? { defaultIndex.flatMap { outputs[$0].isMuted } }
+    func writeVolume(_ value: Double) -> Bool {
+        guard let idx = defaultIndex else { return false }
+        return writeVolume(value, for: outputs[idx].id)
+    }
+    func writeMuted(_ muted: Bool) -> Bool {
+        guard let idx = defaultIndex else { return false }
+        return writeMuted(muted, for: outputs[idx].id)
+    }
+    func listOutputDevices() -> [AudioOutputDevice] { outputs }
+    func setDefaultOutputDevice(_ id: AudioDeviceID) -> Bool {
+        guard outputs.contains(where: { $0.id == id }) else { return false }
+        outputs = outputs.map {
+            AudioOutputDevice(id: $0.id, name: $0.name, transportType: $0.transportType,
+                              isDefault: $0.id == id, volume: $0.volume, isMuted: $0.isMuted)
+        }
+        return true
+    }
+    func writeVolume(_ value: Double, for id: AudioDeviceID) -> Bool {
+        guard let idx = outputs.firstIndex(where: { $0.id == id }) else { return false }
+        outputs[idx].volume = value
+        return true
+    }
+    func writeMuted(_ muted: Bool, for id: AudioDeviceID) -> Bool {
+        guard let idx = outputs.firstIndex(where: { $0.id == id }) else { return false }
+        outputs[idx].isMuted = muted
+        return true
+    }
+    func startObserving(_ onChange: @escaping @MainActor () -> Void) {}
+    func stopObserving() {}
 }
 
 @MainActor
