@@ -307,13 +307,34 @@ final class AppSettings {
     private(set) var itemOptions: [Module: ItemOptions] = [:]
     /// User-chosen order for the combined item, the deck grid and (on creation) separate items.
     private(set) var moduleOrder: [Module]
+    /// Mirrors the system login item. Starts from the last known value and is refreshed off the main
+    /// thread: `SMAppService` calls block on `smd`, which can stop replying and would freeze launch.
     var launchAtLogin: Bool {
         didSet {
-            do {
-                if launchAtLogin { try SMAppService.mainApp.register() }
-                else { try SMAppService.mainApp.unregister() }
-            } catch {
-                NSLog("VibeCheck: launch-at-login change failed: \(error.localizedDescription)")
+            defaults.set(launchAtLogin, forKey: "launchAtLoginCached")
+            guard !syncingLaunchAtLogin else { return }
+            let enable = launchAtLogin
+            Task.detached(priority: .utility) {
+                do {
+                    if enable { try SMAppService.mainApp.register() }
+                    else { try SMAppService.mainApp.unregister() }
+                } catch {
+                    NSLog("VibeCheck: launch-at-login change failed: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+    @ObservationIgnored private var syncingLaunchAtLogin = false
+
+    /// Reads the real login item status in the background and updates `launchAtLogin` without re-registering.
+    func refreshLaunchAtLoginStatus() {
+        Task.detached(priority: .utility) { [weak self] in
+            let enabled = SMAppService.mainApp.status == .enabled
+            await MainActor.run {
+                guard let self, self.launchAtLogin != enabled else { return }
+                self.syncingLaunchAtLogin = true
+                self.launchAtLogin = enabled
+                self.syncingLaunchAtLogin = false
             }
         }
     }
@@ -339,7 +360,7 @@ final class AppSettings {
         defaults.set(enabled.map(\.rawValue), forKey: "enabledModules")
         let interval = defaults.double(forKey: "refreshInterval")
         refreshInterval = interval > 0 ? interval : 2
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+        launchAtLogin = defaults.bool(forKey: "launchAtLoginCached")
         menuBar = MenuBarGroup(defaults: defaults, isNewInstall: stored == nil)
         clock = ClockGroup(defaults: defaults)
         weather = WeatherGroup(defaults: defaults)
@@ -387,6 +408,7 @@ final class AppSettings {
                          forKey: "labelStyles")
             saveItemOptions()
         }
+        refreshLaunchAtLoginStatus()
     }
 
     func labelStyle(_ module: Module) -> LabelStyle {
