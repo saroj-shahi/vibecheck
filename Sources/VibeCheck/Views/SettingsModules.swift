@@ -598,6 +598,8 @@ private struct CalendarEventsSettingsSection: View {
                     }
                     Toggle("Show all-day events", isOn: $settings.clock.showAllDayEvents)
                     Toggle("Hide today's past events", isOn: $settings.clock.hidePastEventsToday)
+                    Toggle("Show room, location and meeting link", isOn: $settings.clock.showEventPlace)
+                        .settingsAnchor("clock.eventPlace")
                     Toggle("Include dated Apple Reminders", isOn: $settings.clock.showRemindersInAgenda)
                 case .notAsked:
                     LabeledContent("Calendar access") {
@@ -717,16 +719,60 @@ private struct MeetingAlertsSettingsSection: View {
                 Toggle("Only for events with a calendar alert", isOn: $settings.clock.meetingAlertOnlyWithAlarm)
                 if settings.clock.meetingAlertStyle == .fullscreen {
                     Toggle("Downgrade to banner while already on a call", isOn: $settings.clock.meetingAlertSuppressDuringCall)
-                    Toggle("Play alert sound", isOn: $settings.clock.meetingAlertPlaySound)
-                }
-                LabeledContent("Try it out") {
-                    Button("Preview Fullscreen Alert") { MeetingAlertManager.shared.showPreview() }
                 }
             }
         } header: {
             Text("Meeting notifications")
         } footer: {
             Text("Fullscreen alerts span your connected displays with one-click Join and Snooze, and automatically downgrade to a quiet banner if your display is mirrored (AirPlay/projector) or pause during a Focus filter.").settingsFooter()
+        }
+
+        if settings.clock.meetingAlertStyle == .fullscreen {
+            Section {
+                Picker("Background", selection: $settings.clock.meetingAlertBackdrop) {
+                    ForEach(MeetingAlertBackdrop.allCases) { Text($0.title).tag($0) }
+                }
+                .settingsAnchor("clock.meetingAlertLook")
+                Picker("Show on", selection: $settings.clock.meetingAlertDisplays) {
+                    ForEach(MeetingAlertDisplays.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Room and location", isOn: $settings.clock.meetingAlertShowPlace)
+                Toggle("Meeting link", isOn: $settings.clock.meetingAlertShowLink)
+                Toggle("Attendees", isOn: $settings.clock.meetingAlertShowAttendees)
+                Toggle("Notes", isOn: $settings.clock.meetingAlertShowNotes)
+                Picker("Snooze buttons", selection: $settings.clock.meetingAlertSnoozeOptions) {
+                    ForEach(MeetingAlertSnoozeOptions.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Close automatically", selection: $settings.clock.meetingAlertAutoDismissMinutes) {
+                    Text("Never").tag(0)
+                    Text("After 1 minute").tag(1)
+                    Text("After 2 minutes").tag(2)
+                    Text("After 5 minutes").tag(5)
+                    Text("After 10 minutes").tag(10)
+                }
+                Toggle("Play alert sound", isOn: $settings.clock.meetingAlertPlaySound)
+                if settings.clock.meetingAlertPlaySound {
+                    Picker("Sound", selection: $settings.clock.meetingAlertSound) {
+                        ForEach(ChimeSound.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: settings.clock.meetingAlertSound) { _, sound in
+                        NSSound(named: NSSound.Name(sound.rawValue))?.play()
+                    }
+                }
+                LabeledContent("Try it out") {
+                    Button("Preview Fullscreen Alert") { MeetingAlertManager.shared.showPreview() }
+                }
+            } header: {
+                Text("Fullscreen alert")
+            } footer: {
+                Text("Choose what the fullscreen alert shows and how it looks. Preview uses a sample meeting.").settingsFooter()
+            }
+        } else if settings.clock.meetingAlertStyle == .banner {
+            Section {
+                LabeledContent("Try it out") {
+                    Button("Preview Fullscreen Alert") { MeetingAlertManager.shared.showPreview() }
+                }
+            }
         }
     }
 }

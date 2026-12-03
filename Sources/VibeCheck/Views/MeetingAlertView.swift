@@ -4,7 +4,9 @@ import SwiftUI
 struct MeetingAlertView: View {
     let event: CalendarEvent
     let isPreview: Bool
+    var appearance = MeetingAlertAppearance()
     let onJoin: () -> Void
+    var onOpenLink: (URL) -> Void = { _ in }
     let onSnooze: (Int) -> Void
     let onOpenCalendar: () -> Void
     let onDismiss: () -> Void
@@ -73,23 +75,12 @@ struct MeetingAlertView: View {
                             .foregroundStyle(
                                 LinearGradient(colors: [Self.mint, Self.sky], startPoint: .leading, endPoint: .trailing)
                             )
-                        HStack(spacing: 8) {
-                            Label(timeRange, systemImage: "clock")
-                            if !event.attendeeNames.isEmpty {
-                                Text("·")
-                                Label("\(event.attendeeNames.count)", systemImage: "person.2.fill")
-                            }
-                        }
-                        .font(.callout.weight(.medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.78))
+                        Label(timeRange, systemImage: "clock")
+                            .font(.callout.weight(.medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.78))
                     }
 
-                    if let loc = event.location, !loc.isEmpty, event.videoCall == nil {
-                        Label(loc, systemImage: "mappin.and.ellipse")
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(2)
-                    }
+                    detailsBlock
 
                     // Primary CTA
                     VStack(spacing: 12) {
@@ -138,8 +129,12 @@ struct MeetingAlertView: View {
 
                         // Secondary controls
                         HStack(spacing: 8) {
-                            glassActionButton("Snooze 1m", symbol: "bell.badge") { onSnooze(1) }
-                            glassActionButton("Snooze 5m", symbol: "clock.arrow.circlepath") { onSnooze(5) }
+                            ForEach(appearance.snoozeOptions.minutes, id: \.self) { minutes in
+                                glassActionButton("Snooze \(minutes)m",
+                                                  symbol: minutes == appearance.snoozeOptions.minutes.first ? "bell.badge" : "clock.arrow.circlepath") {
+                                    onSnooze(minutes)
+                                }
+                            }
                             if event.videoCall != nil {
                                 glassActionButton("Calendar", symbol: "calendar", action: onOpenCalendar)
                             }
@@ -179,6 +174,54 @@ struct MeetingAlertView: View {
                 } else {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { appeared = true }
                     withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) { drift = true }
+                }
+            }
+        }
+    }
+
+    /// Room / location, meeting link, attendees and notes, each switchable in Settings.
+    @ViewBuilder
+    private var detailsBlock: some View {
+        let place = appearance.showPlace ? CalendarLogic.placeText(for: event) : nil
+        let link = appearance.showLink ? CalendarLogic.meetingLink(for: event) : nil
+        let people = appearance.showAttendees ? event.attendeeNames : []
+        let notes = appearance.showNotes ? event.notes?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        if place != nil || link != nil || !people.isEmpty || !(notes ?? "").isEmpty {
+            VStack(spacing: 8) {
+                if let place {
+                    Label(place, systemImage: "mappin.and.ellipse")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+                if let link {
+                    Button { onOpenLink(link) } label: {
+                        Label(CalendarLogic.linkLabel(link, maxLength: 52), systemImage: "link")
+                            .font(.callout)
+                            .foregroundStyle(Self.sky)
+                            .lineLimit(1)
+                            .underline()
+                    }
+                    .buttonStyle(.plain)
+                    .help(link.absoluteString)
+                }
+                if !people.isEmpty {
+                    let shown = people.prefix(5).joined(separator: ", ")
+                    let extra = people.count > 5 ? " +\(people.count - 5)" : ""
+                    Label("\(shown)\(extra)", systemImage: "person.2.fill")
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+                if let notes, !notes.isEmpty {
+                    Text(notes)
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(4)
+                        .frame(maxWidth: 460)
                 }
             }
         }
@@ -224,17 +267,22 @@ struct MeetingAlertView: View {
     private var colorfulBackdrop: some View {
         GeometryReader { geo in
             ZStack {
-                if !reduceTransparency {
+                if !reduceTransparency && appearance.backdrop != .dark {
                     MeetingBackdropBlur()
                 }
+                if appearance.backdrop == .blurred && !reduceTransparency {
+                    Color.black.opacity(0.35)
+                } else {
                 LinearGradient(
-                    colors: [Self.night.opacity(reduceTransparency ? 1 : 0.78),
-                             Self.dusk.opacity(reduceTransparency ? 1 : 0.72),
-                             Self.night.opacity(reduceTransparency ? 1 : 0.82)],
+                    colors: [Self.night.opacity(solidBackdrop ? 0.97 : 0.78),
+                             Self.dusk.opacity(solidBackdrop ? 0.97 : 0.72),
+                             Self.night.opacity(solidBackdrop ? 0.97 : 0.82)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
+                }
 
+                if appearance.backdrop == .vibrant {
                 // Vibrant ambient color orbs (brand Mint / Sky / Violet + calendar accent)
                 Circle()
                     .fill(RadialGradient(colors: [Self.mint.opacity(0.55), .clear], center: .center, startRadius: 10, endRadius: geo.size.width * 0.42))
@@ -263,10 +311,13 @@ struct MeetingAlertView: View {
                     .offset(x: -geo.size.width * 0.22 + (drift ? -20 : 26),
                             y: geo.size.height * 0.26 + (drift ? -18 : 22))
                     .blendMode(.screen)
+                }
             }
             .ignoresSafeArea()
         }
     }
+
+    private var solidBackdrop: Bool { reduceTransparency || appearance.backdrop == .dark }
 
     private func countdownHeadline(now: Date) -> String {
         if event.isHappening(at: now) { return String(localized: "Starting now") }

@@ -366,6 +366,7 @@ struct ClockPanel: View {
                                         now: now,
                                         expanded: expandedEventID == event.id,
                                         worldClocks: settings.clock.worldClocks,
+                                        showPlace: settings.clock.showEventPlace,
                                         onToggleExpand: {
                                             withAnimation(.easeOut(duration: 0.15)) {
                                                 expandedEventID = expandedEventID == event.id ? nil : event.id
@@ -499,6 +500,7 @@ private struct CalendarEventRow: View {
     let now: Date
     let expanded: Bool
     let worldClocks: [WorldClock]
+    var showPlace = true
     let onToggleExpand: () -> Void
     let onHoverChange: (Bool) -> Void
     @State private var hovering = false
@@ -512,7 +514,7 @@ private struct CalendarEventRow: View {
             HStack(alignment: .center, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(color)
-                    .frame(width: 3, height: 24)
+                    .frame(width: 3, height: hasPlaceLine ? 36 : 24)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(event.title)
@@ -527,6 +529,9 @@ private struct CalendarEventRow: View {
                                 .font(.caption.weight(active ? .medium : .regular).monospacedDigit())
                                 .foregroundStyle(active ? .primary : .secondary)
                         }
+                    }
+                    if showPlace && !expanded {
+                        placeLine
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -558,9 +563,18 @@ private struct CalendarEventRow: View {
                         Label(event.calendarTitle, systemImage: "calendar")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let loc = event.location, !loc.isEmpty {
-                        Label(loc, systemImage: "mappin.and.ellipse")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    if let place = CalendarLogic.placeText(for: event) {
+                        Label(place, systemImage: "mappin.and.ellipse")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                            .textSelection(.enabled)
+                    }
+                    if let link = CalendarLogic.meetingLink(for: event) {
+                        Button { NSWorkspace.shared.open(link) } label: {
+                            Label(CalendarLogic.linkLabel(link, maxLength: 60), systemImage: "link")
+                                .font(.caption).lineLimit(1)
+                        }
+                        .buttonStyle(.link)
+                        .help(link.absoluteString)
                     }
                     if !event.attendeeNames.isEmpty {
                         let shown = event.attendeeNames.prefix(4).joined(separator: ", ")
@@ -588,9 +602,9 @@ private struct CalendarEventRow: View {
                             CalendarDateHelper.openCalendarApp(at: event.startDate)
                         }
                         .controlSize(.mini)
-                        if let link = event.videoCall {
+                        if let link = CalendarLogic.meetingLink(for: event) {
                             Button("Copy Link") {
-                                copyToPasteboard(link.url.absoluteString)
+                                copyToPasteboard(link.absoluteString)
                             }
                             .controlSize(.mini)
                         }
@@ -617,8 +631,39 @@ private struct CalendarEventRow: View {
                 Button("Copy Meeting Link") { copyToPasteboard(link.url.absoluteString) }
                 Divider()
             }
+            if event.videoCall == nil, let link = CalendarLogic.meetingLink(for: event) {
+                Button("Open Link") { NSWorkspace.shared.open(link) }
+                Button("Copy Link") { copyToPasteboard(link.absoluteString) }
+                Divider()
+            }
             Button("Open in Calendar") { CalendarDateHelper.openCalendarApp(at: event.startDate) }
             Button("Copy Title") { copyToPasteboard(event.title) }
+            if let place = CalendarLogic.placeText(for: event) {
+                Button("Copy Location") { copyToPasteboard(place) }
+            }
+        }
+    }
+
+    private var hasPlaceLine: Bool {
+        showPlace && !expanded && (CalendarLogic.placeText(for: event) != nil || CalendarLogic.meetingLink(for: event) != nil)
+    }
+
+    /// Collapsed row's second line: room / location, else the meeting link.
+    @ViewBuilder
+    private var placeLine: some View {
+        if let place = CalendarLogic.placeText(for: event) {
+            Label(place, systemImage: "mappin.and.ellipse")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(place)
+        } else if let link = CalendarLogic.meetingLink(for: event) {
+            Label(CalendarLogic.linkLabel(link, maxLength: 40), systemImage: "link")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .help(link.absoluteString)
         }
     }
 

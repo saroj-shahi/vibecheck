@@ -156,6 +156,10 @@ final class ClockGroup {
     var hidePastEventsToday: Bool {
         didSet { writer.save(hidePastEventsToday, "clockHidePastEventsToday", structural: false) }
     }
+    /// Show the room / location and meeting link under each agenda event (on by default).
+    var showEventPlace: Bool {
+        didSet { writer.save(showEventPlace, "clockShowEventPlace", structural: false) }
+    }
     /// Show dated Apple Reminders alongside calendar events in the Clock agenda.
     var showRemindersInAgenda: Bool {
         didSet {
@@ -227,6 +231,45 @@ final class ClockGroup {
     var meetingAlertPlaySound: Bool {
         didSet { writer.save(meetingAlertPlaySound, "clockMeetingAlertPlaySound", structural: false) }
     }
+    var meetingAlertSound: ChimeSound {
+        didSet { writer.save(meetingAlertSound.rawValue, "clockMeetingAlertSound", structural: false) }
+    }
+    var meetingAlertBackdrop: MeetingAlertBackdrop {
+        didSet { writer.save(meetingAlertBackdrop.rawValue, "clockMeetingAlertBackdrop", structural: false) }
+    }
+    var meetingAlertDisplays: MeetingAlertDisplays {
+        didSet { writer.save(meetingAlertDisplays.rawValue, "clockMeetingAlertDisplays", structural: false) }
+    }
+    var meetingAlertShowPlace: Bool {
+        didSet { writer.save(meetingAlertShowPlace, "clockMeetingAlertShowPlace", structural: false) }
+    }
+    var meetingAlertShowLink: Bool {
+        didSet { writer.save(meetingAlertShowLink, "clockMeetingAlertShowLink", structural: false) }
+    }
+    var meetingAlertShowAttendees: Bool {
+        didSet { writer.save(meetingAlertShowAttendees, "clockMeetingAlertShowAttendees", structural: false) }
+    }
+    var meetingAlertShowNotes: Bool {
+        didSet { writer.save(meetingAlertShowNotes, "clockMeetingAlertShowNotes", structural: false) }
+    }
+    /// Snooze lengths offered on the fullscreen alert, in minutes.
+    var meetingAlertSnoozeOptions: MeetingAlertSnoozeOptions {
+        didSet { writer.save(meetingAlertSnoozeOptions.rawValue, "clockMeetingAlertSnoozeOptions", structural: false) }
+    }
+    /// Close the fullscreen alert on its own after this many minutes (0 = stay until dismissed).
+    var meetingAlertAutoDismissMinutes: Int {
+        didSet { writer.save(meetingAlertAutoDismissMinutes, "clockMeetingAlertAutoDismissMinutes", structural: false) }
+    }
+
+    /// What the fullscreen alert shows and how it looks.
+    var meetingAlertAppearance: MeetingAlertAppearance {
+        MeetingAlertAppearance(backdrop: meetingAlertBackdrop,
+                               showPlace: meetingAlertShowPlace,
+                               showLink: meetingAlertShowLink,
+                               showAttendees: meetingAlertShowAttendees,
+                               showNotes: meetingAlertShowNotes,
+                               snoozeOptions: meetingAlertSnoozeOptions)
+    }
     /// Optional subtle chime on the hour or half-hour during active hours.
     var hourlyChimeEnabled: Bool {
         didSet { writer.save(hourlyChimeEnabled, "clockHourlyChimeEnabled", structural: true) }
@@ -283,6 +326,7 @@ final class ClockGroup {
         calendarDaysAhead = [1, 3, 7, 14].contains(savedDays) ? savedDays : 7
         showAllDayEvents = defaults.object(forKey: "clockShowAllDayEvents") as? Bool ?? true
         hidePastEventsToday = defaults.bool(forKey: "clockHidePastEventsToday")
+        showEventPlace = defaults.object(forKey: "clockShowEventPlace") as? Bool ?? true
         showRemindersInAgenda = defaults.bool(forKey: "clockShowRemindersInAgenda")
         hiddenCalendarIDs = Set(defaults.stringArray(forKey: "clockHiddenCalendarIDs") ?? [])
         nextEventInMenuBar = defaults.bool(forKey: "clockNextEventInMenuBar")
@@ -302,6 +346,16 @@ final class ClockGroup {
         meetingAlertOnlyWithAlarm = defaults.bool(forKey: "clockMeetingAlertOnlyWithAlarm")
         meetingAlertSuppressDuringCall = defaults.object(forKey: "clockMeetingAlertSuppressDuringCall") as? Bool ?? true
         meetingAlertPlaySound = defaults.object(forKey: "clockMeetingAlertPlaySound") as? Bool ?? true
+        meetingAlertSound = defaults.string(forKey: "clockMeetingAlertSound").flatMap(ChimeSound.init(rawValue:)) ?? .glass
+        meetingAlertBackdrop = defaults.string(forKey: "clockMeetingAlertBackdrop").flatMap(MeetingAlertBackdrop.init(rawValue:)) ?? .vibrant
+        meetingAlertDisplays = defaults.string(forKey: "clockMeetingAlertDisplays").flatMap(MeetingAlertDisplays.init(rawValue:)) ?? .all
+        meetingAlertShowPlace = defaults.object(forKey: "clockMeetingAlertShowPlace") as? Bool ?? true
+        meetingAlertShowLink = defaults.object(forKey: "clockMeetingAlertShowLink") as? Bool ?? true
+        meetingAlertShowAttendees = defaults.object(forKey: "clockMeetingAlertShowAttendees") as? Bool ?? true
+        meetingAlertShowNotes = defaults.bool(forKey: "clockMeetingAlertShowNotes")
+        meetingAlertSnoozeOptions = defaults.string(forKey: "clockMeetingAlertSnoozeOptions").flatMap(MeetingAlertSnoozeOptions.init(rawValue:)) ?? .oneAndFive
+        let savedAuto = defaults.object(forKey: "clockMeetingAlertAutoDismissMinutes") as? Int
+        meetingAlertAutoDismissMinutes = savedAuto.flatMap { [0, 1, 2, 5, 10].contains($0) ? $0 : nil } ?? 0
         hourlyChimeEnabled = defaults.bool(forKey: "clockHourlyChimeEnabled")
         hourlyChimeCadence = defaults.string(forKey: "clockHourlyChimeCadence").flatMap(ChimeCadence.init(rawValue:)) ?? .hourly
         hourlyChimeSound = defaults.string(forKey: "clockHourlyChimeSound").flatMap(ChimeSound.init(rawValue:)) ?? .tink

@@ -31,6 +31,8 @@ struct CalendarEvent: Identifiable, Equatable, Sendable {
     var isDeclined: Bool
     var attendeeNames: [String]
     var videoCall: VideoCallLink?
+    /// Booked meeting rooms (attendees of type room), kept apart from people.
+    var rooms: [String] = []
 
     nonisolated func isHappening(at now: Date) -> Bool {
         !isAllDay && now >= startDate && now < endDate
@@ -270,6 +272,55 @@ enum CalendarLogic {
         return "\(h)h \(m)m"
     }
 
+    /// Where the meeting is: the location with any links stripped, plus booked rooms not already named there.
+    /// Nil when there is nothing but a link.
+    nonisolated static func placeText(for event: CalendarEvent) -> String? {
+        var parts: [String] = []
+        if let raw = event.location {
+            var text = raw
+            for url in VideoCallDetector.extractURLs(from: raw) {
+                text = text.replacingOccurrences(of: url.absoluteString, with: " ")
+            }
+            // Drop any leftover link-ish tokens (e.g. wrapped or unparsed URLs).
+            text = text.split(whereSeparator: { $0 == " " || $0 == "\n" })
+                .filter { !$0.contains("://") }
+                .joined(separator: " ")
+            let separators = CharacterSet(charactersIn: ";,|\n").union(.whitespaces)
+            for piece in text.components(separatedBy: CharacterSet(charactersIn: ";|\n")) {
+                let trimmed = piece.trimmingCharacters(in: separators)
+                if !trimmed.isEmpty { parts.append(trimmed) }
+            }
+        }
+        for room in event.rooms {
+            let r = room.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !r.isEmpty else { continue }
+            if !parts.contains(where: { $0.localizedCaseInsensitiveContains(r) || r.localizedCaseInsensitiveContains($0) }) {
+                parts.append(r)
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The link to open for the meeting: the detected video call, else the event URL or a link in the location.
+    nonisolated static func meetingLink(for event: CalendarEvent) -> URL? {
+        if let call = event.videoCall { return call.url }
+        if let url = event.url, let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) { return url }
+        if let loc = event.location {
+            return VideoCallDetector.extractURLs(from: loc).first { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
+        }
+        return nil
+    }
+
+    /// Short readable form of a link: host and path, no scheme or query ("meet.google.com/abc-defg-hij").
+    nonisolated static func linkLabel(_ url: URL, maxLength: Int = 44) -> String {
+        guard let host = url.host(), !host.isEmpty else { return url.absoluteString }
+        var label = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let path = url.path()
+        if path.count > 1 { label += path.hasSuffix("/") ? String(path.dropLast()) : path }
+        if label.count > maxLength { label = String(label.prefix(maxLength - 1)) + "…" }
+        return label
+    }
+
     /// Day header title: "Today", "Tomorrow", "Yesterday", or "Thu, 28 Nov".
     nonisolated static func dayHeader(_ day: Date, today: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(day, inSameDayAs: today) { return String(localized: "Today") }
@@ -470,8 +521,12 @@ final class CalendarStore {
             }
             let title = (ek.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let declined = ek.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false
+            let rooms = (ek.attendees ?? [])
+                .filter { $0.participantType == .room }
+                .compactMap { $0.name?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
             let attendeeNames = (ek.attendees ?? [])
-                .filter { !$0.isCurrentUser }
+                .filter { !$0.isCurrentUser && $0.participantType != .room && $0.participantType != .resource }
                 .compactMap { $0.name?.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             let videoCall = VideoCallDetector.detect(url: ek.url, location: ek.location, notes: ek.notes)
@@ -494,7 +549,8 @@ final class CalendarStore {
                 hasAlarms: ek.hasAlarms,
                 isDeclined: declined,
                 attendeeNames: attendeeNames,
-                videoCall: videoCall
+                videoCall: videoCall,
+                rooms: rooms
             )
         }
     }

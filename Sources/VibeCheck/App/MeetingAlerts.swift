@@ -18,6 +18,70 @@ enum MeetingAlertStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
+/// Background behind the fullscreen meeting card.
+enum MeetingAlertBackdrop: String, CaseIterable, Identifiable, Codable, Sendable {
+    case vibrant, dark, blurred
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .vibrant: String(localized: "Vibrant")
+        case .dark: String(localized: "Dark")
+        case .blurred: String(localized: "Blurred")
+        }
+    }
+}
+
+/// Which displays show the fullscreen meeting alert.
+enum MeetingAlertDisplays: String, CaseIterable, Identifiable, Codable, Sendable {
+    case all, main
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: String(localized: "All displays")
+        case .main: String(localized: "Main display only")
+        }
+    }
+}
+
+/// The pair of snooze buttons on the fullscreen meeting alert.
+enum MeetingAlertSnoozeOptions: String, CaseIterable, Identifiable, Codable, Sendable {
+    case oneAndFive, twoAndFive, fiveAndTen, none
+
+    var id: String { rawValue }
+
+    var minutes: [Int] {
+        switch self {
+        case .oneAndFive: [1, 5]
+        case .twoAndFive: [2, 5]
+        case .fiveAndTen: [5, 10]
+        case .none: []
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .oneAndFive: String(localized: "1 and 5 minutes")
+        case .twoAndFive: String(localized: "2 and 5 minutes")
+        case .fiveAndTen: String(localized: "5 and 10 minutes")
+        case .none: String(localized: "No snooze")
+        }
+    }
+}
+
+/// What the fullscreen meeting alert shows and how it looks (from Settings › Date & Time).
+struct MeetingAlertAppearance: Equatable, Sendable {
+    var backdrop: MeetingAlertBackdrop = .vibrant
+    var showPlace = true
+    var showLink = true
+    var showAttendees = true
+    var showNotes = false
+    var snoozeOptions: MeetingAlertSnoozeOptions = .oneAndFive
+}
+
 /// Pure scheduling and suppression rules for meeting alerts (unit-tested with no AppKit/EventKit dependency).
 enum MeetingAlertPolicy {
     struct Config: Equatable, Sendable {
@@ -126,6 +190,7 @@ final class MeetingAlertManager {
     private var panels: [NSPanel] = []
     private var keyMonitor: Any?
     private var activeEvent: CalendarEvent?
+    private var autoDismissTimer: Timer?
     private var observers: [NSObjectProtocol] = []
 
     private init() {}
@@ -189,19 +254,22 @@ final class MeetingAlertManager {
             calendarID: "preview",
             calendarTitle: String(localized: "Work"),
             red: 0.22, green: 0.68, blue: 0.96,
-            location: nil,
-            notes: nil,
+            location: String(localized: "Room 4B, Level 2"),
+            notes: String(localized: "Agenda: review the new onboarding flow and pick next week's priorities."),
             url: URL(string: "https://meet.google.com/abc-defg-hij"),
             isRecurring: true,
             hasAlarms: true,
             isDeclined: false,
             attendeeNames: ["Alex", "Sam"],
-            videoCall: VideoCallLink(url: URL(string: "https://meet.google.com/abc-defg-hij")!, service: .googleMeet)
+            videoCall: VideoCallLink(url: URL(string: "https://meet.google.com/abc-defg-hij")!, service: .googleMeet),
+            rooms: []
         )
         presentFullscreen(sample, isPreview: true)
     }
 
     func dismissFullscreen() {
+        autoDismissTimer?.invalidate()
+        autoDismissTimer = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         for panel in panels { panel.orderOut(nil) }
@@ -245,8 +313,9 @@ final class MeetingAlertManager {
             break
         case .downgradedBanner:
             let countdown = CalendarLogic.countdownText(for: event, now: Date())
-            let body = event.videoCall.map { String(localized: "Starts \(countdown) · \($0.service.title)") }
+            var body = event.videoCall.map { String(localized: "Starts \(countdown) · \($0.service.title)") }
                 ?? String(localized: "Starts \(countdown)")
+            if let place = CalendarLogic.placeText(for: event) { body += " · \(place)" }
             alerts?.notifyMeeting(title: event.title, body: body, joinURL: event.videoCall?.url)
         case .fullscreen:
             presentFullscreen(event, isPreview: false)
@@ -258,11 +327,17 @@ final class MeetingAlertManager {
         dismissFullscreen()
         activeEvent = event
 
-        if AppSettings.shared.clock.meetingAlertPlaySound {
-            NSSound(named: NSSound.Name("Glass"))?.play()
+        let clock = AppSettings.shared.clock
+        if clock.meetingAlertPlaySound {
+            NSSound(named: NSSound.Name(clock.meetingAlertSound.rawValue))?.play()
         }
+        let appearance = clock.meetingAlertAppearance
 
-        let screens = NSScreen.screens
+        let screens: [NSScreen]
+        switch clock.meetingAlertDisplays {
+        case .all: screens = NSScreen.screens
+        case .main: screens = (NSScreen.main ?? NSScreen.screens.first).map { [$0] } ?? []
+        }
         guard !screens.isEmpty else { return }
 
         for screen in screens {
@@ -280,10 +355,15 @@ final class MeetingAlertManager {
             let view = MeetingAlertView(
                 event: event,
                 isPreview: isPreview,
+                appearance: appearance,
                 onJoin: { [weak self] in
                     if !isPreview, let url = event.videoCall?.url {
                         NSWorkspace.shared.open(url)
                     }
+                    self?.dismissFullscreen()
+                },
+                onOpenLink: { [weak self] url in
+                    if !isPreview { NSWorkspace.shared.open(url) }
                     self?.dismissFullscreen()
                 },
                 onSnooze: { [weak self] minutes in
@@ -313,6 +393,14 @@ final class MeetingAlertManager {
                 panel.animator().alphaValue = 1
             }
             panels.append(panel)
+        }
+
+        if clock.meetingAlertAutoDismissMinutes > 0 {
+            let t = Timer(timeInterval: TimeInterval(clock.meetingAlertAutoDismissMinutes * 60), repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.dismissFullscreen() }
+            }
+            RunLoop.main.add(t, forMode: .common)
+            autoDismissTimer = t
         }
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] keyEvent in

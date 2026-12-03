@@ -80,3 +80,56 @@ struct MeetingAlertsTests {
         #expect(FocusFilterState.suppressHourlyChime(focus: paused))
     }
 }
+
+struct EventPlaceAndLinkTests {
+    private func event(location: String? = nil, url: URL? = nil, rooms: [String] = [], video: Bool = false) -> CalendarEvent {
+        CalendarEvent(
+            id: "p", eventID: "p", title: "Sync",
+            startDate: Date(timeIntervalSince1970: 1_760_000_000),
+            endDate: Date(timeIntervalSince1970: 1_760_001_800),
+            isAllDay: false, calendarID: "work", calendarTitle: "Work",
+            red: 0.2, green: 0.6, blue: 1.0,
+            location: location, notes: nil, url: url,
+            isRecurring: false, hasAlarms: true, isDeclined: false,
+            attendeeNames: [],
+            videoCall: video ? VideoCallLink(url: URL(string: "https://zoom.us/j/123456789")!, service: .zoom) : nil,
+            rooms: rooms
+        )
+    }
+
+    @Test func placeStripsLinksAndKeepsRoom() {
+        let e = event(location: "Room 4B; https://zoom.us/j/123456789", video: true)
+        #expect(CalendarLogic.placeText(for: e) == "Room 4B")
+    }
+
+    @Test func placeIsNilWhenLocationIsOnlyALink() {
+        #expect(CalendarLogic.placeText(for: event(location: "https://meet.google.com/abc-defg-hij")) == nil)
+        #expect(CalendarLogic.placeText(for: event()) == nil)
+    }
+
+    @Test func placeAddsBookedRoomsWithoutDuplicates() {
+        let e = event(location: "HQ Level 2", rooms: ["Everest Room", "hq level 2"])
+        #expect(CalendarLogic.placeText(for: e) == "HQ Level 2 · Everest Room")
+        #expect(CalendarLogic.placeText(for: event(rooms: ["Everest Room"])) == "Everest Room")
+    }
+
+    @Test func meetingLinkPrefersVideoCallThenEventURLThenLocation() {
+        #expect(CalendarLogic.meetingLink(for: event(url: URL(string: "https://example.com/x"), video: true))?.host() == "zoom.us")
+        #expect(CalendarLogic.meetingLink(for: event(url: URL(string: "https://example.com/doc"))) == URL(string: "https://example.com/doc"))
+        #expect(CalendarLogic.meetingLink(for: event(location: "Hall · https://example.org/room"))?.host() == "example.org")
+        #expect(CalendarLogic.meetingLink(for: event(url: URL(string: "x-apple-eventkit://abc"))) == nil)
+    }
+
+    @Test func linkLabelIsShortAndReadable() {
+        #expect(CalendarLogic.linkLabel(URL(string: "https://www.meet.google.com/abc-defg-hij?authuser=0")!) == "meet.google.com/abc-defg-hij")
+        let long = URL(string: "https://example.com/" + String(repeating: "a", count: 80))!
+        #expect(CalendarLogic.linkLabel(long, maxLength: 20).count == 20)
+    }
+
+    @Test func appearanceDefaultsShowPlaceAndLink() {
+        let a = MeetingAlertAppearance()
+        #expect(a.showPlace && a.showLink && a.showAttendees && !a.showNotes)
+        #expect(a.snoozeOptions.minutes == [1, 5])
+        #expect(MeetingAlertSnoozeOptions.none.minutes.isEmpty)
+    }
+}
