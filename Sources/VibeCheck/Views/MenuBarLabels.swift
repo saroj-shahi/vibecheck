@@ -50,10 +50,10 @@ struct MenuBarLabel: View {
 
     private func tint(_ color: Color) -> Color { settings.menuBar.colorful ? color : .primary }
 
-    private func value(_ text: String, width: CGFloat = 30) -> some View {
+    private func value(_ text: String, width: CGFloat = 30, alignment: Alignment = .trailing) -> some View {
         Text(text).font(valueFont)
             .lineLimit(1).minimumScaleFactor(0.75)
-            .frame(width: width, alignment: .trailing)
+            .frame(width: width, alignment: alignment)
     }
 
     /// Graph-style modules: graph + value, icon + value, or value only.
@@ -248,12 +248,14 @@ struct MenuBarLabel: View {
     private var todo: some View {
         let store = RemindersStore.shared
         let ready = store.access == .granted && store.loaded
-        return HStack(spacing: gap) {
+        // Count sits right next to the icon (leading); the fixed width keeps the item's length steady.
+        return HStack(spacing: min(gap, 3)) {
             if style != .valueOnly {
                 Image(systemName: Module.todo.symbol).font(iconFont)
                     .foregroundStyle(ready && store.dueNowCount > 0 ? tint(Module.todo.accent) : .primary)
             }
-            value(ready ? TodoLogic.countLabel(store.open.count) : "–", width: 24)
+            value(ready ? TodoLogic.countLabel(store.open.count) : "–", width: 22,
+                  alignment: style == .valueOnly ? .trailing : .leading)
         }
         .task { store.ensureStarted() }
     }
