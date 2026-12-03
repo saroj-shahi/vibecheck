@@ -37,6 +37,7 @@ MainActor.assumeIsolated {
         Thread.sleep(forTimeInterval: 1)
         let c = cpu.sample(), m = MemoryMonitor().sample(), n = net.sample(), d = disk.sample()
         let b = BatteryMonitor.sample()
+        print("NEPALI bundled \(NepaliCalendarStore.loadBundled() != nil ? "ok" : "missing") (\(Bundle.main.bundleURL.lastPathComponent))")
         print("CPU  total \(Fmt.percent(c?.total ?? -1)) user \(Fmt.percent(c?.user ?? 0)) sys \(Fmt.percent(c?.system ?? 0)) cores \(c?.perCore.count ?? 0) (\(cpu.performanceCores)P+\(cpu.efficiencyCores)E) load \(CPUMonitor.loadAverage())")
         print("CORE P \(c?.performanceBusy.map(Fmt.percent) ?? "-") E \(c?.efficiencyBusy.map(Fmt.percent) ?? "-") map \(CoreClusters.read().sorted { $0.key < $1.key }.map { "\($0.key)\($0.value)" }.joined(separator: " "))")
         let powerSampler = PowerSampler()

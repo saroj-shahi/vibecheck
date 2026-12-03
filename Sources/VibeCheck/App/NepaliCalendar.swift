@@ -298,10 +298,20 @@ enum NepaliCalendarStore {
     nonisolated static func loadBundled() -> NepaliCalendarDataset? {
         // Check Bundle.main first and return immediately: in the built .app bundle, SwiftPM's
         // generated `Bundle.module` traps with fatalError because the .bundle isn't copied into Contents/.
-        if let url = Bundle.main.url(forResource: "nepali-calendar", withExtension: "json"),
-           let data = try? Data(contentsOf: url),
-           let parsed = try? NepaliCalendarDataset.decode(data) {
-            return parsed
+        var candidates: [URL] = []
+        if let url = Bundle.main.url(forResource: "nepali-calendar", withExtension: "json") { candidates.append(url) }
+        if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("nepali-calendar.json")) }
+        candidates.append(Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/nepali-calendar.json"))
+        for url in candidates {
+            if let data = try? Data(contentsOf: url), let parsed = try? NepaliCalendarDataset.decode(data) {
+                return parsed
+            }
+        }
+        // Inside a packaged .app, never touch `Bundle.module`: its generated accessor calls fatalError when the
+        // SwiftPM resource bundle isn't next to the executable (crashed 1.13 when the calendar was opened).
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            NSLog("VibeCheck: bundled Nepali calendar data not found or invalid; using fallback")
+            return nil
         }
         #if SWIFT_PACKAGE
         if let url = Bundle.module.url(forResource: "nepali-calendar", withExtension: "json"),
