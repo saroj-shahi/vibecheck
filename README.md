@@ -154,12 +154,9 @@ The script downloads the latest `VibeCheck.zip` from GitHub Releases, verifies i
 
 A 372 pt glass cockpit (312 pt for individual module cards) anchored cleanly under your menu bar that **never steals focus** from the app you're working in.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/screenshots/deck.png" alt="The deck home: verdict, search, quick controls, summary card and live tiles" width="320"><br><sub><strong>Deck home:</strong> verdict first, quick controls, summary &amp; live tiles</sub></td>
-    <td align="center"><img src="docs/screenshots/palette.png" alt="The ⌘K command palette" width="320"><br><sub><strong>⌘K palette:</strong> type anywhere to run any action</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/case-overview.png" alt="The menu bar items above three panels: the CPU detail with vibe replay and top apps, the deck home with verdict, search, quick controls, summary card and live tiles, and the Agents detail with active sessions, limits and token bars" width="100%">
+</p>
 
 - **Verdict line:** plain-English status and the loudest culprit app right at the top.
 - **Quick controls:** **Mic** mute, **Bluetooth** power (double-tap safeguard when a Bluetooth keyboard or mouse is connected), **Share** Vibe Card, plus live **volume** and **built-in display brightness** sliders.
@@ -173,7 +170,7 @@ A 372 pt glass cockpit (312 pt for individual module cards) anchored cleanly und
 Turn any module on or off in Settings (fresh installs start with **CPU, Memory, Network, Sensors, Battery, and Agents**). Every detail panel shares one rhythm: big number → Live / 1H / 24H scrubbable chart → **who's responsible** → remembered **Details** disclosure.
 
 <p align="center">
-  <img src="docs/screenshots/modules.png" alt="Six module detail views: CPU with vibe replay and per-core bars, Memory with pressure bar and folded apps, Network with upload/download charts, GPU, Battery with charge history and energy leaderboard, and Sensors with SoC/SSD/battery temperatures" width="100%">
+  <img src="docs/screenshots/case-monitors.png" alt="Five module detail views: Memory with pressure bar and folded apps, GPU, Battery with charge history and energy leaderboard, Network with upload/download charts, and Sensors with SoC/SSD/battery temperatures" width="100%">
 </p>
 
 | Module | Menu bar | Detail view |
@@ -194,12 +191,9 @@ Turn any module on or off in Settings (fresh installs start with **CPU, Memory, 
 
 VibeCheck's **Date & Time** module includes an optional, offline-first **Nepali Calendar (Bikram Sambat)** right alongside the Gregorian calendar, world clocks, Apple Calendar events, and meeting alerts.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/screenshots/nepali-calendar.png" alt="Nepali Calendar in Devanagari: Kartik 2083 with AD sub-dates, red Saturdays and Nepal public holidays, faded overflow days, and festival countdowns" width="300"><br><sub><strong>Bikram Sambat (Devanagari):</strong> dual BS/AD dates, red Saturdays &amp; Nepal holidays, countdowns</sub></td>
-    <td align="center"><img src="docs/screenshots/nepali-calendar-converter.png" alt="Nepali Calendar in English script with inline AD to BS and BS to AD date converter" width="300"><br><sub><strong>English script &amp; Date Converter:</strong> instant offline BS ⇄ AD conversion with one-click copy</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/case-tools.png" alt="The menu bar items above three panels: the ⌘K command palette, the Nepali Calendar in Devanagari (Kartik 2083 with AD sub-dates, red Saturdays, Nepal holidays and festival countdowns), and the calendar in English script with the inline BS ⇄ AD date converter" width="100%">
+</p>
 
 - **Unified BS & AD calendars:** Switch between **BS** and **AD** inside the Date & Time popover, toggle **Devanagari** (`ने`) or **English** (`EN`) script, and view faded previous/next month dates in the same grid.
 - **Menu bar BS date & year options:** Optionally show the BS date (`१४ मंसिर` / `14 Mangsir`) beside your menu bar clock, with independent **Show year** toggles for both AD and BS.
@@ -296,12 +290,9 @@ vibecheck culprits --top 5  # by memory; --by cpu while the deck is open
 
 Open Settings via the deck gear, **`⌘,`**, or re-opening the app (a Dock icon appears while Settings is open and vanishes cleanly on close). Built as a spacious native macOS window with a collapsible sidebar (**`⌥⌘S`**), Spotlight-style deep search (**`⌘F`**, arrow keys + `↩` to scroll and highlight any control), interactive **Menu Bar & Notch** and **Live Deck Glass** preview stages with Vivid/Dark/Light backdrops, a unified **Permissions & Privacy** inspector, aligned drag-to-reorder item rows (`⌘↑`/`⌘↓`), segmented Date & Time settings, clipboard history & snippets (off by default), backup/export/reset, and daily GitHub release checks.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/screenshots/settings-menubar.png" alt="Settings → Menu Bar: interactive wallpaper and notch preview stage, style and aligned item order" width="460"><br><sub><strong>Menu Bar:</strong> live wallpaper &amp; notch simulator, hover-synced reorderable rows</sub></td>
-    <td align="center"><img src="docs/screenshots/settings-general.png" alt="Settings → General: live Deck glass opacity stage, privacy inspector, and backup" width="460"><br><sub><strong>General:</strong> live Deck glass preview, unified Permissions &amp; Privacy, and Backup</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/case-settings.png" alt="Two Settings windows: Menu Bar with the live wallpaper and notch preview, and General in front with the live Deck glass preview and opacity slider" width="100%">
+</p>
 
 <details>
 <summary><strong>Keyboard shortcuts reference</strong></summary>
@@ -426,6 +417,7 @@ swift scripts/render_brand.swift     # branding/png/* and Resources/AppIcon.icns
 swift scripts/render_hero.swift      # docs/screenshots/hero.png
 swift scripts/render_showcase.swift  # docs/screenshots/showcase-agents.png & modules.png
 swift scripts/render_demo.swift      # docs/screenshots/demo.mp4 & demo.gif (needs ffmpeg)
+swift scripts/render_case_study.swift  # docs/screenshots/case-*.png (add: <dir> 3840 for 4K copies)
 ```
 
 ## Support
