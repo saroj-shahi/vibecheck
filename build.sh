@@ -24,6 +24,12 @@ install_binary() { # $1: product name, $2: destination
 INTENTS=.build/intents
 mkdir -p "$INTENTS"
 echo '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider","IntentValueQuery","Resolver","AppExtension","ExtensionPointDefining","_IntentValueRepresentable","_AssistantIntentsProvider"]' > "$INTENTS/protocols.json"
+EXTRA_SWIFT_FLAGS=()
+if ! xcrun --find xcstringstool >/dev/null 2>&1; then
+  echo "note: Xcode tools not found; building with Command Line Tools (FoundationModels macros disabled)" >&2
+  EXTRA_SWIFT_FLAGS=(-Xswiftc -DNO_XCODE_MACROS)
+fi
+
 build_release() {
   local arch
   for arch in "${ARCHS[@]}"; do
@@ -31,6 +37,7 @@ build_release() {
     # Every module compiled with these flags writes to that one path and the last one wins, so only the app's
     # product gets them; the widget and the CLI build separately without (else the CLI can overwrite them with []).
     swift build -c release --arch "$arch" --product VibeCheck \
+      "${EXTRA_SWIFT_FLAGS[@]+"${EXTRA_SWIFT_FLAGS[@]}"}" \
       -Xswiftc -emit-const-values-path -Xswiftc "$PWD/$INTENTS/VibeCheck.swiftconstvalues" \
       -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file -Xswiftc -Xfrontend -Xswiftc "$PWD/$INTENTS/protocols.json"
     swift build -c release --arch "$arch" --product VibeCheckWidget
@@ -70,7 +77,31 @@ done
 
 # App Shortcut phrases: the system reads <language>.lproj/AppShortcuts.strings from the app's own Resources.
 SHORTCUTS_OUT="$(mktemp -d)"
-xcrun xcstringstool compile Sources/VibeCheck/Resources/AppShortcuts.xcstrings --output-directory "$SHORTCUTS_OUT"
+if xcrun --find xcstringstool >/dev/null 2>&1; then
+  xcrun xcstringstool compile Sources/VibeCheck/Resources/AppShortcuts.xcstrings --output-directory "$SHORTCUTS_OUT"
+else
+  python3 - Sources/VibeCheck/Resources/AppShortcuts.xcstrings "$SHORTCUTS_OUT" "AppShortcuts" <<'PY'
+import json, os, sys
+catalog, out_dir, table = sys.argv[1], sys.argv[2], sys.argv[3]
+data = json.load(open(catalog, encoding="utf-8"))
+src_lang = data.get("sourceLanguage", "en")
+by_lang = {src_lang: {}}
+for key, entry in data.get("strings", {}).items():
+    for lang, loc in (entry.get("localizations") or {}).items():
+        unit = loc.get("stringUnit")
+        if unit and "value" in unit:
+            by_lang.setdefault(lang, {})[key] = unit["value"]
+    by_lang[src_lang].setdefault(key, key)
+def esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+for lang, pairs in by_lang.items():
+    d = os.path.join(out_dir, f"{lang}.lproj")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, f"{table}.strings"), "w", encoding="utf-8") as f:
+        for k in sorted(pairs):
+            f.write(f'"{esc(k)}" = "{esc(pairs[k])}";\n')
+PY
+fi
 for lproj in "$SHORTCUTS_OUT"/*.lproj; do
   [ -f "$lproj/AppShortcuts.strings" ] || continue
   mkdir -p "$APP/Contents/Resources/$(basename "$lproj")"
@@ -105,10 +136,14 @@ if xcrun actool branding/VibeCheck.icon Resources/Symbols.xcassets --compile "$I
      --minimum-deployment-target 14.0 --output-partial-info-plist "$ICON_OUT/partial.plist" \
      --enable-on-demand-resources NO >/dev/null 2>&1 && [ -f "$ICON_OUT/Assets.car" ]; then
   cp "$ICON_OUT/Assets.car" "$APP/Contents/Resources/Assets.car"
+elif [ -f /Applications/VibeCheck.app/Contents/Resources/Assets.car ]; then
+  echo "note: actool unavailable; reusing Assets.car from /Applications/VibeCheck.app" >&2
+  cp /Applications/VibeCheck.app/Contents/Resources/Assets.car "$APP/Contents/Resources/Assets.car"
 else
   echo "warning: actool could not compile branding/VibeCheck.icon and Resources/Symbols.xcassets; using the flat icon and the drawn ring" >&2
   /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
 fi
+rm -rf "$ICON_OUT"
 
 # Signing identity, best first (override with VIBECHECK_SIGN_IDENTITY):
 # 1. "Apple Development: …" (free with an Apple ID in Xcode). It carries a Team ID, and Keychain

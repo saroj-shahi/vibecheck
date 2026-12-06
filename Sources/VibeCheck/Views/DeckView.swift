@@ -1,10 +1,24 @@
 import SwiftUI
 
+private struct DeckNamespaceKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+private struct DeckShowsBackKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// Shared namespace so tiles and detail headers can morph into each other.
-    @Entry var deckNamespace: Namespace.ID? = nil
+    var deckNamespace: Namespace.ID? {
+        get { self[DeckNamespaceKey.self] }
+        set { self[DeckNamespaceKey.self] = newValue }
+    }
     /// True inside the deck's detail view; shows a back chevron in the panel header.
-    @Entry var deckShowsBack = false
+    var deckShowsBack: Bool {
+        get { self[DeckShowsBackKey.self] }
+        set { self[DeckShowsBackKey.self] = newValue }
+    }
 }
 
 struct DeckHeightKey: PreferenceKey {

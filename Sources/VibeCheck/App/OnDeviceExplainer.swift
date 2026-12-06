@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-#if canImport(FoundationModels)
+#if canImport(FoundationModels) && !NO_XCODE_MACROS
 import FoundationModels
 #endif
 
@@ -167,14 +167,14 @@ enum OnDeviceExplainer {
     // MARK: Availability
 
     nonisolated static func availability() -> ExplainAvailability {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && !NO_XCODE_MACROS
         if #available(macOS 26, *) { return systemAvailability() }
         #endif
         return .unavailable
     }
 }
 
-#if canImport(FoundationModels)
+#if canImport(FoundationModels) && !NO_XCODE_MACROS
 @available(macOS 26, *)
 @Generable
 struct MacExplanation {
@@ -237,7 +237,7 @@ final class ExplainCard {
     }
 
     func start(stats: SystemStats?) {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && !NO_XCODE_MACROS
         guard #available(macOS 26, *), let stats, OnDeviceExplainer.availability() == .available else { return }
         work?.cancel(); timer?.cancel()
         token += 1
