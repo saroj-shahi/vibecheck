@@ -57,6 +57,35 @@ final class MenuBarGroup {
     var pulseOnNeedsInput: Bool {
         didSet { writer.save(pulseOnNeedsInput, "pulseOnAgentNeedsInput", structural: false) }
     }
+    /// Hidden Bar-style menu bar hider: adds a `|` divider and `‹`/`›` toggle chevron to hide any menu bar icons left of `|`.
+    var barHiderEnabled: Bool {
+        didSet { writer.save(barHiderEnabled, "menuBarHiderEnabled", structural: true) }
+    }
+    /// Automatically collapse hidden icons shortly after VibeCheck launches.
+    var barHiderCollapseOnLaunch: Bool {
+        didSet { writer.save(barHiderCollapseOnLaunch, "menuBarHiderCollapseOnLaunch", structural: false) }
+    }
+    /// Seconds to wait before re-hiding icons after expanding (0 = never).
+    var barHiderAutoHideSeconds: Int {
+        didSet {
+            let sanitized = MenuBarHiderPolicy.sanitizeAutoHideSeconds(barHiderAutoHideSeconds)
+            if sanitized != barHiderAutoHideSeconds { barHiderAutoHideSeconds = sanitized; return }
+            writer.save(barHiderAutoHideSeconds, "menuBarHiderAutoHideSeconds", structural: false)
+            MenuBarHider.shared.rescheduleAutoHide()
+        }
+    }
+    /// Optional second divider (`||`) for icons that stay hidden even when expanding the primary section (`⌥`-click to peek).
+    var barHiderAlwaysHiddenSection: Bool {
+        didSet { writer.save(barHiderAlwaysHiddenSection, "menuBarHiderAlwaysHiddenSection", structural: true) }
+    }
+    /// Global shortcut (modifier + H) to toggle hidden menu bar icons. Off by default (⌥⌘H hides other apps on macOS).
+    var barHiderHotkey: Bool {
+        didSet { writer.save(barHiderHotkey, "menuBarHiderHotkey", structural: true) }
+    }
+    /// Independent autosave generation for the bar hider items (per Mac, not in backups): bumped only on explicit divider reset.
+    var barHiderGeneration: Int {
+        didSet { writer.save(barHiderGeneration, "menuBarHiderGeneration", structural: false) }
+    }
     /// The ring is drawn when it's on, and always in the ring-only style.
     var ringVisible: Bool { showVibeRing || style == .ring }
 
@@ -76,6 +105,13 @@ final class MenuBarGroup {
         colorful = defaults.object(forKey: "colorfulMenuBar") as? Bool ?? true
         alwaysColorRing = defaults.bool(forKey: "alwaysColorRing")
         pulseOnNeedsInput = defaults.bool(forKey: "pulseOnAgentNeedsInput")
+        barHiderEnabled = defaults.bool(forKey: "menuBarHiderEnabled")
+        barHiderCollapseOnLaunch = defaults.object(forKey: "menuBarHiderCollapseOnLaunch") as? Bool ?? true
+        let savedAutoHide = defaults.object(forKey: "menuBarHiderAutoHideSeconds") as? Int
+        barHiderAutoHideSeconds = savedAutoHide.map(MenuBarHiderPolicy.sanitizeAutoHideSeconds) ?? MenuBarHiderPolicy.defaultAutoHideSeconds
+        barHiderAlwaysHiddenSection = defaults.bool(forKey: "menuBarHiderAlwaysHiddenSection")
+        barHiderHotkey = defaults.bool(forKey: "menuBarHiderHotkey")
+        barHiderGeneration = defaults.integer(forKey: "menuBarHiderGeneration")
     }
 }
 

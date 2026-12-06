@@ -7,11 +7,16 @@ import Foundation
 final class HotkeyManager {
     static let shared = HotkeyManager()
 
-    /// Shortcuts beside the module ones: modifier + A / V / F / J.
+    /// Shortcuts beside the module ones: modifier + A / V / F / J / H.
     enum Extra: UInt32, CaseIterable {
-        case keepAwake = 100, clipboard, findCursor, joinVideoCall
-        var keyCode: Int { [.keepAwake: kVK_ANSI_A, .clipboard: kVK_ANSI_V, .findCursor: kVK_ANSI_F, .joinVideoCall: kVK_ANSI_J][self]! }
-        var key: String { [.keepAwake: "A", .clipboard: "V", .findCursor: "F", .joinVideoCall: "J"][self]! }
+        case keepAwake = 100, clipboard, findCursor, joinVideoCall, barHider
+        var keyCode: Int {
+            [.keepAwake: kVK_ANSI_A, .clipboard: kVK_ANSI_V, .findCursor: kVK_ANSI_F,
+             .joinVideoCall: kVK_ANSI_J, .barHider: kVK_ANSI_H][self]!
+        }
+        var key: String {
+            [.keepAwake: "A", .clipboard: "V", .findCursor: "F", .joinVideoCall: "J", .barHider: "H"][self]!
+        }
     }
 
     var onTrigger: ((Module) -> Void)?

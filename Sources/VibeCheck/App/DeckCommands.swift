@@ -161,6 +161,33 @@ enum DeckCommands {
             close()
             KeyboardCleaner.shared.start()
         })
+        if settings.menuBar.barHiderEnabled {
+            let hider = MenuBarHider.shared
+            list.append(DeckCommand(id: "menubar.hider.toggle",
+                                    title: hider.isCollapsed
+                                        ? String(localized: "Show hidden menu bar icons")
+                                        : String(localized: "Hide menu bar icons"),
+                                    symbol: hider.isCollapsed ? "chevron.left" : "chevron.right",
+                                    shortcut: settings.hotkeysEnabled && settings.menuBar.barHiderHotkey
+                                        ? "\(settings.hotkeyModifier.symbols)H" : nil,
+                                    keywords: "hidden bar hide show collapse expand icons divider separator clutter menu bar",
+                                    settingsSection: .menuBar) {
+                close()
+                hider.toggle()
+            })
+            if settings.menuBar.barHiderAlwaysHiddenSection {
+                list.append(DeckCommand(id: "menubar.hider.always",
+                                        title: hider.alwaysHiddenRevealed
+                                            ? String(localized: "Hide always-hidden menu bar icons")
+                                            : String(localized: "Show always-hidden menu bar icons"),
+                                        symbol: "eye",
+                                        keywords: "hidden bar always hidden icons peek menu bar",
+                                        settingsSection: .menuBar) {
+                    close()
+                    hider.toggleAlwaysHidden()
+                })
+            }
+        }
         list.append(contentsOf: clipboardCommands(model: model))
 
         // Deep Settings controls: typing "notch", "chime", "airpods", "glass", etc. jumps straight to the highlighted row.
