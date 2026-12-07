@@ -57,4 +57,82 @@ struct MenuBarLayoutTests {
         print("combined widths normal/compact/tight →", widths.map { Int($0) })
         #expect(widths[0] > widths[1] && widths[1] > widths[2])
     }
+
+    @Test func spacingCasesIncludeCustomFourth() {
+        #expect(MenuBarSpacing.allCases == [.normal, .compact, .tight, .custom])
+    }
+
+    @Test func menuBarIconsShareUniformWidthAndHeight() {
+        #expect(MenuBarIcon.width == 16)
+        #expect(MenuBarIcon.height == 16)
+        #expect(AwakeCup.size == 16)
+        #expect(VibeRing.menuBarSize == 14)
+        #expect(RingSymbol.weight(lineWidth: VibeRing.menuBarLineWidth, size: VibeRing.menuBarSize) == .regular)
+
+        let narrow = NSHostingView(rootView: MenuBarIcon(systemName: "thermometer.medium")).fittingSize
+        let wide = NSHostingView(rootView: MenuBarIcon(systemName: "network")).fittingSize
+        let wider = NSHostingView(rootView: MenuBarIcon(systemName: "cloud.sun")).fittingSize
+        let ring = NSHostingView(rootView: VibeRing(vibe: .vibing)).fittingSize
+        #expect(narrow == CGSize(width: 16, height: 16))
+        #expect(wide == CGSize(width: 16, height: 16))
+        #expect(wider == CGSize(width: 16, height: 16))
+        #expect(ring == CGSize(width: 16, height: 16))
+    }
+
+    @Test func customItemSpacingChangesCombinedAndSeparateWidths() {
+        let stats = SystemStats()
+        let settings = AppSettings.shared
+        let originalSpacing = settings.menuBar.spacing
+        let originalItem = settings.menuBar.customItemSpacing
+        defer {
+            settings.menuBar.spacing = originalSpacing
+            settings.menuBar.customItemSpacing = originalItem
+        }
+
+        settings.menuBar.spacing = .custom
+        settings.menuBar.customItemSpacing = 2
+        let narrowCombined = width(CombinedLabel(), stats: stats, settings: settings)
+        let narrowSingle = width(MenuBarLabel(module: .cpu, padded: true), stats: stats, settings: settings)
+
+        settings.menuBar.customItemSpacing = 14
+        let wideCombined = width(CombinedLabel(), stats: stats, settings: settings)
+        let wideSingle = width(MenuBarLabel(module: .cpu, padded: true), stats: stats, settings: settings)
+
+        #expect(wideCombined > narrowCombined)
+        #expect(wideSingle > narrowSingle)
+    }
+
+    @Test func perModuleElementSpacingAffectsOnlyTargetModule() {
+        let stats = SystemStats()
+        let settings = AppSettings.shared
+        let originalSensors = settings.options(.sensors).elementSpacing
+        let originalCpu = settings.options(.cpu).elementSpacing
+        let originalCpuStyle = settings.labelStyle(.cpu)
+        let originalSensorsStyle = settings.labelStyle(.sensors)
+        defer {
+            settings.updateOptions(.sensors) { $0.elementSpacing = originalSensors }
+            settings.updateOptions(.cpu) { $0.elementSpacing = originalCpu }
+            settings.setLabelStyle(originalCpuStyle, for: .cpu)
+            settings.setLabelStyle(originalSensorsStyle, for: .sensors)
+        }
+
+        settings.setLabelStyle(.standard, for: .cpu)
+        settings.setLabelStyle(.iconAndValue, for: .sensors)
+        settings.updateOptions(.sensors) { $0.elementSpacing = nil }
+        settings.updateOptions(.cpu) { $0.elementSpacing = nil }
+
+        let baseSensors = width(MenuBarLabel(module: .sensors), stats: stats, settings: settings)
+        let baseCpu = width(MenuBarLabel(module: .cpu), stats: stats, settings: settings)
+
+        settings.updateOptions(.sensors) { $0.elementSpacing = 10 }
+        let wideSensors = width(MenuBarLabel(module: .sensors), stats: stats, settings: settings)
+        let unchangedCpu = width(MenuBarLabel(module: .cpu), stats: stats, settings: settings)
+
+        #expect(wideSensors > baseSensors)
+        #expect(unchangedCpu == baseCpu)
+
+        settings.updateOptions(.sensors) { $0.elementSpacing = nil }
+        let resetSensors = width(MenuBarLabel(module: .sensors), stats: stats, settings: settings)
+        #expect(resetSensors == baseSensors)
+    }
 }

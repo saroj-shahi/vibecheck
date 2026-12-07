@@ -193,17 +193,17 @@ final class StatusItemController: NSObject {
             let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
             if let available = NotchFit.availableWidth(itemRect: rect, notchRight: screen.auxiliaryTopRightArea,
                                                        notchLeft: screen.auxiliaryTopLeftArea) {
-                let spacing = settings.menuBar.spacing
+                let menuBar = settings.menuBar
                 let widths = settings.orderedModules.map { module in
                     NSHostingView(rootView: MenuBarLabel(module: module, padded: false)
                         .environment(stats).environment(settings)).fittingSize.width
                 }
                 let chip = NSHostingView(rootView: HiddenCountChip(count: 8)).fittingSize.width
-                let ring: CGFloat = settings.menuBar.ringVisible ? 16 : 0
-                let cup = AwakeCup.isShown(settings) ? NSHostingView(rootView: AwakeCup().environment(settings)).fittingSize.width + spacing.between : 0
-                let fitted = NotchFit.visibleCount(itemWidths: widths, fixed: ring + cup + spacing.padding * 2,
-                                                   gap: spacing.between, chipWidth: chip, available: available)
-                limit = NotchFit.capped(fitted: fitted, total: widths.count, cap: settings.menuBar.notchMaxStats)
+                let ring: CGFloat = menuBar.ringVisible ? 16 : 0
+                let cup = AwakeCup.isShown(settings) ? NSHostingView(rootView: AwakeCup().environment(settings)).fittingSize.width + menuBar.between : 0
+                let fitted = NotchFit.visibleCount(itemWidths: widths, fixed: ring + cup + menuBar.padding * 2,
+                                                   gap: menuBar.between, chipWidth: chip, available: available)
+                limit = NotchFit.capped(fitted: fitted, total: widths.count, cap: menuBar.notchMaxStats)
             }
         }
         guard limit != fit.visibleCount else { return }
@@ -363,17 +363,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             case .findCursor: CursorFinder.flash()
             case .joinVideoCall:
                 if CalendarStore.shared.joinNextVideoCall() == nil { NSSound.beep() }
-            case .barHider:
-                if self?.settings.menuBar.barHiderEnabled == true { MenuBarHider.shared.toggle() }
-                else { NSSound.beep() }
-            }
-        }
-        MenuBarHider.shared.onOpenSettings = { [weak self] in
-            if let entry = SettingsSearchIndex.entries.first(where: { $0.id == "menuBar.hider" }) {
-                SettingsRouter.shared.reveal(entry)
-                self?.showSettings()
-            } else {
-                self?.showSettings(.menuBar)
             }
         }
         ClipboardHistory.shared.start()
@@ -427,7 +416,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MenuBarHider.shared.teardown()
         MeetingAlertManager.shared.stop()
         HourlyChimeManager.shared.stop()
         KeyboardCleaner.shared.stop()
@@ -487,9 +475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Separate items: when macOS hides one behind the notch for a few seconds, switch to the combined item
     /// (which fits itself around the notch) and say so once. Turning separate items back on is respected.
     private func checkNotchHiding() {
-        // Don't treat items intentionally tucked behind the Menu Bar Hider as notch-hidden.
-        guard !MenuBarHider.shared.isActiveAndCollapsed,
-              NotchHideWatch.mayCollapse(separate: settings.menuBar.style == .separate, autoFit: settings.menuBar.autoFitNotch,
+        guard NotchHideWatch.mayCollapse(separate: settings.menuBar.style == .separate, autoFit: settings.menuBar.autoFitNotch,
                                          optedOut: settings.menuBar.notchCollapseOptOut) else {
             notchWatch.hiddenSince = nil
             return
@@ -511,8 +497,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func checkMenuBarVisibleAtLaunch(secondLook: Bool = false) {
         guard !UserDefaults.standard.bool(forKey: MenuBarVisibility.shownKey), NSMenu.menuBarVisible() else { return }
         let all = Array(items.values) + [vibeItem, keepAwakeItem, combinedItem].compactMap { $0 }
-        var probes = all.map { (probe: $0.visibilityProbe, notchHidden: $0.isHiddenByNotch) }
-        if let hiderProbe = MenuBarHider.shared.toggleVisibilityProbe { probes.append(hiderProbe) }
+        let probes = all.map { (probe: $0.visibilityProbe, notchHidden: $0.isHiddenByNotch) }
         let verdict = MenuBarVisibility.verdict(probes: probes, screenFrames: NSScreen.screens.map(\.frame))
         guard verdict == .hiddenByMacOS else { return }
         // At login the items may not be placed yet: only a second miss 10 s later counts.
@@ -544,7 +529,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         defer {
             syncKeepAwakeItem()
             syncNextEventItem()
-            MenuBarHider.shared.sync(with: settings)
         }
         if settings.menuBar.style == .ring {
             items.values.forEach { $0.remove() }
@@ -823,7 +807,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if settings.clipboardHotkey { extras.insert(.clipboard) }
             if settings.findCursorHotkey { extras.insert(.findCursor) }
             if settings.joinCallHotkey { extras.insert(.joinVideoCall) }
-            if settings.menuBar.barHiderEnabled && settings.menuBar.barHiderHotkey { extras.insert(.barHider) }
             HotkeyManager.shared.register(modifier: settings.hotkeyModifier, extras: extras)
         } else {
             HotkeyManager.shared.unregisterAll()
@@ -908,11 +891,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.collectionBehavior.insert(.fullScreenNone)
             let toolbar = NSToolbar(identifier: "VibeCheckSettingsToolbar")
             toolbar.displayMode = .iconOnly
-            toolbar.showsBaselineSeparator = false
             window.toolbar = toolbar
             window.toolbarStyle = .unified
             window.titlebarSeparatorStyle = .none
-            window.titlebarAppearsTransparent = true
+            window.titlebarAppearsTransparent = false
             window.setContentSize(NSSize(width: 960, height: 680))
             window.isReleasedWhenClosed = false
             window.center()
@@ -934,28 +916,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// Removes harsh pure-black titlebar and split-view divider lines that AppKit draws around
-    /// `NavigationSplitView` inside a manually created `NSWindow` in Dark Mode.
+    /// `NavigationSplitView` inside a manually created `NSWindow` in Dark Mode, while keeping
+    /// a solid/frosted detail titlebar so scrolled content never bleeds behind the page title.
     static func clearSettingsSplitSeparators(in window: NSWindow) {
         window.titlebarSeparatorStyle = .none
-        window.titlebarAppearsTransparent = true
-        window.toolbar?.showsBaselineSeparator = false
-        func visit(_ view: NSView) {
+        window.titlebarAppearsTransparent = false
+        func visit(_ view: NSView, inTitlebar: Bool) {
+            let typeName = String(describing: type(of: view))
+            let nowInTitlebar = inTitlebar || typeName.contains("Titlebar")
             if let splitView = view as? NSSplitView,
                let splitVC = splitView.delegate as? NSSplitViewController {
                 for item in splitVC.splitViewItems {
                     item.titlebarSeparatorStyle = .none
                 }
             }
-            let typeName = String(describing: type(of: view))
             if typeName.contains("SplitDividerView") {
                 for sub in view.subviews {
                     sub.alphaValue = 0
                 }
                 view.alphaValue = 0
+            } else if typeName.contains("TitlebarSeparator") || (inTitlebar && typeName.contains("Separator")) {
+                view.alphaValue = 0
+                view.isHidden = true
             }
-            for sub in view.subviews { visit(sub) }
+            for sub in view.subviews { visit(sub, inTitlebar: nowInTitlebar) }
         }
-        if let content = window.contentView { visit(content) }
+        if let root = window.contentView?.superview ?? window.contentView {
+            visit(root, inTitlebar: false)
+        }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

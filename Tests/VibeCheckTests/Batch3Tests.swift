@@ -13,16 +13,20 @@ struct SettingsBackupTests {
     @Test func exportImportRoundTrip() throws {
         let source = suite()
         source.set(["cpu", "clock"], forKey: "enabledModules")
-        source.set("tight", forKey: "menuBarSpacing")
+        source.set("custom", forKey: "menuBarSpacing")
+        source.set(14, forKey: "menuBarCustomItemSpacing")
+        source.set(5, forKey: "menuBarCustomElementSpacing")
         source.set("not ours", forKey: "someOtherKey")
 
         let data = try SettingsBackup.exportData(from: source)
         let target = suite()
         let applied = try SettingsBackup.importData(data, into: target)
 
-        #expect(applied == 2)
+        #expect(applied == 4)
         #expect(target.stringArray(forKey: "enabledModules") == ["cpu", "clock"])
-        #expect(target.string(forKey: "menuBarSpacing") == "tight")
+        #expect(target.string(forKey: "menuBarSpacing") == "custom")
+        #expect(target.integer(forKey: "menuBarCustomItemSpacing") == 14)
+        #expect(target.integer(forKey: "menuBarCustomElementSpacing") == 5)
         #expect(target.object(forKey: "someOtherKey") == nil)
     }
 

@@ -80,8 +80,13 @@ struct ItemOptionsTests {
         #expect(o.agents == [.claude])
         #expect(o.memoryValue == .percent)     // unknown value → default
         #expect(o.agentShowReset)              // missing → default
+        #expect(o.elementSpacing == nil)       // missing → inherit default
         let roundTrip = try JSONDecoder().decode(ItemOptions.self, from: JSONEncoder().encode(o))
         #expect(roundTrip == o)
+
+        let withSpacing = #"{"elementSpacing":99}"#
+        let decoded = try JSONDecoder().decode(ItemOptions.self, from: Data(withSpacing.utf8))
+        #expect(decoded.elementSpacing == MenuBarSpacing.elementRange.upperBound)
     }
 
     @Test func compactFormats() {

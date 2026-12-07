@@ -179,15 +179,56 @@ enum LabelStyle: String, CaseIterable, Identifiable {
 
 /// How tightly menu bar content is packed.
 enum MenuBarSpacing: String, CaseIterable, Identifiable {
-    case normal, compact, tight
+    case normal, compact, tight, custom
+    static let customItemRange = 0...24
+    static let defaultCustomItem = 6
+    static let elementRange = 0...12
+    static let defaultCustomElement = 2
+
     var id: String { rawValue }
-    var title: String { switch self { case .normal: String(localized: "Normal"); case .compact: String(localized: "Compact"); case .tight: String(localized: "Tight") } }
+    var title: String {
+        switch self {
+        case .normal: String(localized: "Normal")
+        case .compact: String(localized: "Compact")
+        case .tight: String(localized: "Tight")
+        case .custom: String(localized: "Custom")
+        }
+    }
     /// Gap between an item's icon/graph and its value.
-    var inner: CGFloat { switch self { case .normal: 4; case .compact: 2; case .tight: 1 } }
+    var inner: CGFloat {
+        switch self {
+        case .normal: 4
+        case .compact: 2
+        case .tight: 1
+        case .custom: CGFloat(Self.defaultCustomElement)
+        }
+    }
     /// Empty space on each side of an item.
-    var padding: CGFloat { switch self { case .normal: 4; case .compact: 2; case .tight: 0 } }
+    var padding: CGFloat {
+        switch self {
+        case .normal: 4
+        case .compact: 2
+        case .tight: 0
+        case .custom: CGFloat(Self.defaultCustomItem) / 2
+        }
+    }
     /// Gap between modules inside the combined item.
-    var between: CGFloat { switch self { case .normal: 8; case .compact: 4; case .tight: 2 } }
+    var between: CGFloat {
+        switch self {
+        case .normal: 8
+        case .compact: 4
+        case .tight: 2
+        case .custom: CGFloat(Self.defaultCustomItem)
+        }
+    }
+
+    static func clampItem(_ value: Int) -> Int {
+        min(max(value, customItemRange.lowerBound), customItemRange.upperBound)
+    }
+
+    static func clampElement(_ value: Int) -> Int {
+        min(max(value, elementRange.lowerBound), elementRange.upperBound)
+    }
 }
 
 enum MenuBarStyle: String, CaseIterable, Identifiable {
@@ -417,6 +458,14 @@ final class AppSettings {
     }
 
     func options(_ module: Module) -> ItemOptions { itemOptions[module] ?? ItemOptions() }
+
+    /// Resolved spacing between elements inside one module's menu bar item (per-item override, else Menu Bar default).
+    func elementSpacing(for module: Module) -> CGFloat {
+        if let custom = options(module).elementSpacing {
+            return CGFloat(MenuBarSpacing.clampElement(custom))
+        }
+        return menuBar.inner
+    }
 
     /// Changes one item's options; the item is re-measured (its width can change).
     func updateOptions(_ module: Module, _ change: (inout ItemOptions) -> Void) {

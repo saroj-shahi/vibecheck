@@ -81,7 +81,7 @@ enum SettingsSection: Hashable, Identifiable {
     var keywords: String {
         switch self {
         case .general: "update interval refresh launch login startup quick toggles mute trash bluetooth sleep advanced sampling opacity glass transparency popover background backup export import reset defaults privacy permissions"
-        case .menuBar: "style combined separate items spacing ring notch colorful order reorder preview advanced graphs camera hider hidden bar hide collapse expand divider separator bartender clutter"
+        case .menuBar: "style combined separate items spacing ring notch colorful order reorder preview advanced graphs camera"
         case .keepAwake: "caffeinate sleep display focus timer schedule power downloads agents bluetooth snooze call guard wifi"
         case .alerts: "notifications warnings thresholds advanced restore defaults test smart memory leak throttling slow charger agent finished"
         case .clipboard: "paste copy history snippets pinned ignore password clear pasteboard"
@@ -139,6 +139,7 @@ struct SettingsView: View {
             ScrollViewReader { proxy in
                 page(section)
                     .id(section)
+                    .clipped()
                     .navigationTitle(section.title)
                     .onChange(of: router.highlightedControlID, initial: true) { _, anchor in
                         guard let anchor else { return }
@@ -499,14 +500,56 @@ private struct MenuBarSettings: View {
                 }
             }
 
-            MenuBarHiderSettingsSection()
-
             AdvancedSection(id: "menuBar.advanced", title: "Layout & notch") {
                 Picker("Spacing", selection: $settings.menuBar.spacing) {
                     ForEach(MenuBarSpacing.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .settingsAnchor("menuBar.spacing")
+
+                if settings.menuBar.spacing == .custom {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            Slider(
+                                value: Binding(
+                                    get: { Double(settings.menuBar.customItemSpacing) },
+                                    set: { settings.menuBar.customItemSpacing = Int($0.rounded()) }
+                                ),
+                                in: Double(MenuBarSpacing.customItemRange.lowerBound)...Double(MenuBarSpacing.customItemRange.upperBound),
+                                step: 1
+                            )
+                            .frame(width: 160)
+                            Text("\(settings.menuBar.customItemSpacing) pt")
+                                .font(.body.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 38, alignment: .trailing)
+                        }
+                    } label: {
+                        Text("Between items")
+                        Text("Applies between combined items and as padding between separate items.")
+                    }
+
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            Slider(
+                                value: Binding(
+                                    get: { Double(settings.menuBar.customElementSpacing) },
+                                    set: { settings.menuBar.customElementSpacing = Int($0.rounded()) }
+                                ),
+                                in: Double(MenuBarSpacing.elementRange.lowerBound)...Double(MenuBarSpacing.elementRange.upperBound),
+                                step: 1
+                            )
+                            .frame(width: 160)
+                            Text("\(settings.menuBar.customElementSpacing) pt")
+                                .font(.body.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 38, alignment: .trailing)
+                        }
+                    } label: {
+                        Text("Between elements")
+                        Text("Default gap inside each item. Override per item in a module's settings.")
+                    }
+                }
 
                 Toggle("Colorful graphs", isOn: $settings.menuBar.colorful)
 
@@ -542,128 +585,6 @@ private struct MenuBarSettings: View {
             }
         }
         .settingsForm()
-    }
-}
-
-/// Hidden Bar-style menu bar icon hider controls inside Settings › Menu Bar.
-private struct MenuBarHiderSettingsSection: View {
-    @Environment(AppSettings.self) private var settings
-    private var hider = MenuBarHider.shared
-
-    var body: some View {
-        @Bindable var settings = settings
-        Section {
-            Toggle(isOn: $settings.menuBar.barHiderEnabled) {
-                Text("Hide menu bar icons")
-                Text("Adds a | divider and ‹/› chevron to your menu bar. Hold ⌘ and drag any app's icon left of | to hide it — works on every macOS version.")
-            }
-            .settingsAnchor("menuBar.hider")
-
-            if settings.menuBar.barHiderEnabled {
-                menuBarDiagram
-
-                if hider.isMisplaced {
-                    HStack(spacing: 8) {
-                        Label("The | divider was moved right of the chevron, so hiding is paused.", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                            .font(.callout)
-                        Spacer(minLength: 8)
-                        Button("Reset Divider") { hider.resetPositions(settings: settings) }
-                            .controlSize(.small)
-                    }
-                }
-
-                LabeledContent {
-                    HStack(spacing: 8) {
-                        Button(hider.isCollapsed ? "Show Icons" : "Hide Icons") {
-                            hider.toggle()
-                        }
-                        .controlSize(.small)
-                        Button("Reset Divider") {
-                            hider.resetPositions(settings: settings)
-                        }
-                        .controlSize(.small)
-                    }
-                } label: {
-                    Text(hider.isCollapsed ? "Hidden icons are tucked away" : "Hidden icons are visible")
-                    Text("Right-click the chevron in your menu bar for quick controls.")
-                }
-
-                Toggle("Hide icons automatically on launch", isOn: $settings.menuBar.barHiderCollapseOnLaunch)
-
-                Picker("Auto-hide after expanding", selection: $settings.menuBar.barHiderAutoHideSeconds) {
-                    ForEach(MenuBarHiderPolicy.autoHideOptions, id: \.self) { seconds in
-                        Text(MenuBarHiderPolicy.autoHideLabel(seconds: seconds)).tag(seconds)
-                    }
-                }
-
-                Toggle(isOn: $settings.menuBar.barHiderAlwaysHiddenSection) {
-                    Text("Always-hidden section")
-                    Text("Adds a second || divider. Icons left of || stay hidden even when expanded — ⌥-click the chevron to peek.")
-                }
-
-                Toggle("\(settings.hotkeyModifier.symbols)H shows or hides menu bar icons", isOn: $settings.menuBar.barHiderHotkey)
-                    .disabled(!settings.hotkeysEnabled)
-            }
-        } header: {
-            Text("Menu Bar Hider")
-        } footer: {
-            if settings.menuBar.barHiderEnabled {
-                Text("Auto-hide waits while your pointer is in the menu bar or while you hold ⌘ to rearrange icons.")
-                    .settingsFooter()
-            }
-        }
-    }
-
-    private var menuBarDiagram: some View {
-        HStack(spacing: 6) {
-            if settings.menuBar.barHiderAlwaysHiddenSection {
-                diagramPill(String(localized: "Always hidden"), dimmed: true)
-                Text("||")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-            }
-            diagramPill(String(localized: "Hidden icons"), dimmed: hider.isCollapsed)
-            Text("|")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
-            diagramPill(String(localized: "Always visible"), dimmed: false)
-            Image(systemName: MenuBarHiderPolicy.toggleSymbol(isCollapsed: hider.isCollapsed))
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 20, height: 20)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.quaternary))
-        }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(.quaternary.opacity(0.45))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Menu bar layout: drag icons left of the vertical bar divider to hide them, and click the chevron on the right to show or hide."))
-    }
-
-    private func diagramPill(_ title: String, dimmed: Bool) -> some View {
-        Text(title)
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(dimmed ? .tertiary : .secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(
-                Capsule()
-                    .fill(dimmed ? Color.primary.opacity(0.04) : Color.primary.opacity(0.09))
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(style: StrokeStyle(lineWidth: dimmed ? 0.75 : 0, dash: dimmed ? [3, 2] : []))
-                    .foregroundStyle(dimmed ? Color.secondary.opacity(0.45) : Color.clear)
-            )
     }
 }
 
@@ -994,7 +915,7 @@ private struct MenuBarPreview: View {
     private var interactiveCombined: some View {
         let all = settings.orderedModules
         let shown = simulatedVisibleCount.map { Array(all.prefix($0)) } ?? all
-        return HStack(spacing: settings.menuBar.spacing.between) {
+        return HStack(spacing: settings.menuBar.between) {
             if settings.menuBar.ringVisible {
                 VibeRing(vibe: stats.vibe.vibe, awake: AwakeCup.inRing(settings)).frame(height: 22)
             }
@@ -1004,7 +925,7 @@ private struct MenuBarPreview: View {
                 HiddenCountChip(count: all.count - shown.count)
             }
         }
-        .padding(.horizontal, settings.menuBar.spacing.padding)
+        .padding(.horizontal, settings.menuBar.padding)
     }
 
     private func interactiveItem(_ module: Module, padded: Bool) -> some View {
@@ -1479,13 +1400,6 @@ private struct ShortcutSettings: View {
                 Toggle("\(settings.hotkeyModifier.symbols)V opens clipboard history", isOn: $settings.clipboardHotkey)
                 Toggle("\(settings.hotkeyModifier.symbols)F finds your cursor", isOn: $settings.findCursorHotkey)
                 Toggle("\(settings.hotkeyModifier.symbols)J joins the next video call", isOn: $settings.joinCallHotkey)
-                Toggle(isOn: $settings.menuBar.barHiderHotkey) {
-                    Text("\(settings.hotkeyModifier.symbols)H shows or hides menu bar icons")
-                    if !settings.menuBar.barHiderEnabled {
-                        Text("Turn on Menu Bar Hider in Settings › Menu Bar to use this shortcut.")
-                    }
-                }
-                .disabled(!settings.menuBar.barHiderEnabled)
             } header: {
                 Text("Quick actions")
             } footer: {
@@ -1540,7 +1454,7 @@ extension View {
     func settingsForm() -> some View {
         formStyle(.grouped)
             .contentMargins(.vertical, 14, for: .scrollContent)
-            .padding(.horizontal, 18)
+            .contentMargins(.horizontal, 18, for: .scrollContent)
             .environment(\.defaultMinListRowHeight, 40)
     }
 

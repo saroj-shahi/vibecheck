@@ -84,8 +84,7 @@ struct NextEventMenuBarLabel: View {
                         .fill(settings.menuBar.colorful ? calColor : .primary)
                         .frame(width: 6, height: 6)
                     if item.event.videoCall != nil && !showJoin {
-                        Image(systemName: "video.fill")
-                            .font(.system(size: 10, weight: .semibold))
+                        MenuBarIcon(systemName: "video.fill", weight: .semibold, width: 14, height: 14)
                             .foregroundStyle(item.isHappening && settings.menuBar.colorful ? Color.accentColor : .primary)
                     }
                     if clock.nextEventShowTitle {
@@ -112,7 +111,7 @@ struct NextEventMenuBarLabel: View {
                         .fixedSize()
                     }
                 }
-                .padding(.horizontal, item.isHappening ? 6 : settings.menuBar.spacing.padding)
+                .padding(.horizontal, item.isHappening ? 6 : settings.menuBar.padding)
                 .frame(height: 18)
                 .frame(maxWidth: maxWidth, alignment: .leading)
                 .background {

@@ -10,7 +10,7 @@ struct CombinedLabel: View {
     var body: some View {
         let all = settings.orderedModules
         let shown = fit?.visibleCount.map { Array(all.prefix($0)) } ?? all
-        HStack(spacing: settings.menuBar.spacing.between) {
+        HStack(spacing: settings.menuBar.between) {
             if settings.menuBar.ringVisible { VibeRing(vibe: stats.vibe.vibe, awake: AwakeCup.inRing(settings)).frame(height: 22) }
             if AwakeCup.isShown(settings) { AwakeCup() }
             ForEach(shown) { MenuBarLabel(module: $0, padded: false) }
@@ -18,7 +18,7 @@ struct CombinedLabel: View {
                 HiddenCountChip(count: all.count - shown.count)
             }
         }
-        .padding(.horizontal, settings.menuBar.spacing.padding)
+        .padding(.horizontal, settings.menuBar.padding)
     }
 }
 
@@ -43,7 +43,8 @@ struct HiddenCountChip: View {
 /// looping in the menu bar costs CPU all day.
 struct AwakeCup: View {
     @Environment(AppSettings.self) private var settings
-    static let size: CGFloat = 18
+    static let size: CGFloat = MenuBarIcon.width
+    static let discSize: CGFloat = VibeRing.menuBarSize
     /// A session runs and the cup is wanted in the ring (not while the standalone item shows the state).
     @MainActor static func wanted(_ settings: AppSettings) -> Bool {
         settings.keepAwake.showInMenuBar && KeepAwake.shared.isActive && !settings.keepAwake.menuBarItem
@@ -60,7 +61,7 @@ struct AwakeCup: View {
             // Focus: a timer with the minutes left, at a fixed width so the item never resizes.
             TimelineView(.periodic(from: .now, by: 20)) { context in
                 HStack(spacing: 2) {
-                    Image(systemName: "timer").font(.system(size: 10, weight: .semibold))
+                    MenuBarIcon(systemName: "timer", weight: .semibold)
                     Text("\(session.minutesLeft(now: context.date) ?? 0)m")
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
                         .frame(width: 20, alignment: .leading)
@@ -74,11 +75,12 @@ struct AwakeCup: View {
             ZStack {
                 Circle().fill(colorful ? AnyShapeStyle(Color.mint) : AnyShapeStyle(.primary))
                 Image(systemName: "cup.and.heat.waves.fill")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.black.opacity(colorful ? 0.8 : 1))
                     .blendMode(colorful ? .normal : .destinationOut)
             }
             .compositingGroup()
+            .frame(width: Self.discSize, height: Self.discSize)
             .frame(width: Self.size, height: Self.size)
             .frame(height: 22)
             .help("Keeping your Mac awake")
@@ -96,13 +98,12 @@ struct KeepAwakeItemLabel: View {
             if KeepAwake.shared.isActive {
                 AwakeCup()
             } else {
-                Image(systemName: "cup.and.saucer")
-                    .font(.system(size: 11, weight: .medium))
-                    .frame(width: AwakeCup.size, height: 22)
+                MenuBarIcon(systemName: "cup.and.saucer")
+                    .frame(height: 22)
                     .help("Keep awake: click to start, right-click for options")
                     .accessibilityLabel("Keep awake, off")
             }
         }
-        .padding(.horizontal, max(settings.menuBar.spacing.padding, 3))
+        .padding(.horizontal, max(settings.menuBar.padding, 3))
     }
 }

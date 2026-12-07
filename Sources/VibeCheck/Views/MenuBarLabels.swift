@@ -14,12 +14,12 @@ struct MenuBarLabel: View {
 
     private var style: LabelStyle { settings.labelStyle(module) }
     private var options: ItemOptions { settings.options(module) }
-    private var gap: CGFloat { settings.menuBar.spacing.inner }
+    private var gap: CGFloat { settings.elementSpacing(for: module) }
     private let valueFont = Font.system(size: 11, weight: .medium).monospacedDigit()
     /// Item icons and graphs harmonize with macOS menu bar glyphs and the vibe ring.
-    static let iconSize: CGFloat = 14.5
-    static let graphHeight: CGFloat = 16
-    private let iconFont = Font.system(size: MenuBarLabel.iconSize)
+    static let iconWidth: CGFloat = MenuBarIcon.width
+    static let iconHeight: CGFloat = MenuBarIcon.height
+    static let graphHeight: CGFloat = MenuBarIcon.height
     private var showsIcon: Bool { style == .iconAndValue || style == .iconValueArrows }
     private var showsArrows: Bool { style == .standard || style == .iconValueArrows }
 
@@ -45,7 +45,7 @@ struct MenuBarLabel: View {
             }
         }
         .frame(height: 22)
-        .padding(.horizontal, padded ? settings.menuBar.spacing.padding : 0)
+        .padding(.horizontal, padded ? settings.menuBar.padding : 0)
     }
 
     private func tint(_ color: Color) -> Color { settings.menuBar.colorful ? color : .primary }
@@ -62,7 +62,7 @@ struct MenuBarLabel: View {
         HStack(spacing: gap) {
             switch style {
             case .standard: graph().frame(width: module == .memory ? 7 : 23, height: Self.graphHeight)
-            case .iconAndValue, .iconValueArrows: Image(systemName: module.symbol).font(iconFont)
+            case .iconAndValue, .iconValueArrows: MenuBarIcon(systemName: module.symbol)
             case .valueOnly, .limits, .calendarIcon, .calendarIconOnly: EmptyView()
             }
             value(text, width: width)
@@ -87,7 +87,7 @@ struct MenuBarLabel: View {
         if options.diskValue == .free {
             let volume = stats.volumes.first { $0.path == "/" } ?? stats.volumes.first
             HStack(spacing: gap) {
-                if style != .valueOnly { Image(systemName: "internaldrive").font(iconFont) }
+                if style != .valueOnly { MenuBarIcon(systemName: "internaldrive") }
                 value(volume.map { Fmt.compactBytes($0.available) } ?? "–", width: 36)
             }
             .help("Startup disk free space")
@@ -125,8 +125,8 @@ struct MenuBarLabel: View {
                 }
             }
             .opacity(offline ? 0 : 1)
-            HStack(spacing: 2) {
-                Image(systemName: "network.slash").font(.system(size: 13, weight: .semibold))
+            HStack(spacing: gap) {
+                MenuBarIcon(systemName: "network.slash", weight: .semibold)
                     .foregroundStyle(Color.red)
                 Text("Offline").font(.system(size: 9, weight: .semibold))
             }
@@ -145,7 +145,7 @@ struct MenuBarLabel: View {
                 if module == .network {
                     networkGlobe(active: anyActive)
                 } else {
-                    Image(systemName: module.symbol).font(iconFont)
+                    MenuBarIcon(systemName: module.symbol)
                 }
             }
             VStack(alignment: .trailing, spacing: -2) {
@@ -158,7 +158,8 @@ struct MenuBarLabel: View {
 
     private func rateLine(_ line: (label: String, rate: Double, color: Color), highlight: Bool) -> some View {
         let active = line.rate >= Self.activeThreshold
-        return HStack(spacing: 1) {
+        let rateGap = options.elementSpacing.map { CGFloat(MenuBarSpacing.clampElement($0)) } ?? 1
+        return HStack(spacing: rateGap) {
             Text(Fmt.compactRate(line.rate))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(width: 28, alignment: .trailing)
@@ -177,8 +178,7 @@ struct MenuBarLabel: View {
     /// softer while idle), red while offline.
     private func networkGlobe(active: Bool) -> some View {
         let online = stats.network.interface != nil
-        return Image(systemName: module.symbol)
-            .font(iconFont)
+        return MenuBarIcon(systemName: module.symbol)
             .foregroundStyle(online ? Color.green.opacity(active ? 1 : 0.55) : Color.red)
             .accessibilityLabel(online ? "Online" : "Offline")
     }
@@ -199,7 +199,7 @@ struct MenuBarLabel: View {
     private func iconValue(_ text: String) -> some View {
         HStack(spacing: gap) {
             if style != .valueOnly {
-                Image(systemName: "thermometer.medium").font(iconFont)
+                MenuBarIcon(systemName: "thermometer.medium")
             }
             value(text, width: 27)
         }
@@ -209,7 +209,7 @@ struct MenuBarLabel: View {
         let b = stats.battery
         return HStack(spacing: gap) {
             if style != .valueOnly {
-                Image(systemName: b.present ? batterySymbol(b) : "powerplug").font(iconFont)
+                MenuBarIcon(systemName: b.present ? batterySymbol(b) : "powerplug")
             }
             if !b.present {
                 value("AC")
@@ -234,10 +234,8 @@ struct MenuBarLabel: View {
         let forecast = WeatherStore.shared.forecast
         return HStack(spacing: gap) {
             if style != .valueOnly {
-                Image(systemName: forecast.map { WeatherCode.symbol($0.code, isDay: $0.isDay) } ?? "cloud.sun")
-                    .symbolRenderingMode(settings.menuBar.colorful ? .multicolor : .monochrome)
-                    .font(iconFont)
-                    .frame(width: 22)
+                MenuBarIcon(systemName: forecast.map { WeatherCode.symbol($0.code, isDay: $0.isDay) } ?? "cloud.sun",
+                            renderingMode: settings.menuBar.colorful ? .multicolor : .monochrome)
             }
             value(forecast.map { String(format: "%.0f°", $0.temperature) } ?? "–", width: 27)
         }
@@ -249,9 +247,9 @@ struct MenuBarLabel: View {
         let store = RemindersStore.shared
         let ready = store.access == .granted && store.loaded
         // Count sits right next to the icon (leading); the fixed width keeps the item's length steady.
-        return HStack(spacing: min(gap, 3)) {
+        return HStack(spacing: gap) {
             if style != .valueOnly {
-                Image(systemName: Module.todo.symbol).font(iconFont)
+                MenuBarIcon(systemName: Module.todo.symbol)
                     .foregroundStyle(ready && store.dueNowCount > 0 ? tint(Module.todo.accent) : .primary)
             }
             value(ready ? TodoLogic.countLabel(store.open.count) : "–", width: 22,
@@ -270,7 +268,7 @@ struct MenuBarLabel: View {
         let options = self.options
         if options.agentValue.isLimits {
             agentsContent(options)
-                .frame(width: options.agentShowReset ? Self.limitsWidth : Self.limitsWidthNoReset, alignment: .leading)
+                .frame(width: (options.agentShowReset ? Self.limitsWidth : Self.limitsWidthNoReset) + (gap - 4), alignment: .leading)
         } else {
             agentsContent(options)
         }
@@ -284,9 +282,9 @@ struct MenuBarLabel: View {
         switch sample.menuBarContent(options) {
         case .limits(let limits, let used):
             AgentLimitsLabel(limits: limits, tint: tint(agent.brandColor), agent: agent, used: used,
-                             showReset: options.agentShowReset, showRunOut: options.agentShowRunOut, showIcon: showIcon)
+                             showReset: options.agentShowReset, showRunOut: options.agentShowRunOut, showIcon: showIcon, spacing: gap)
         case .windowEstimate(let estAgent, let block, let today) where options.agentShowReset:
-            WindowEstimateLabel(agent: estAgent, block: block, today: today, tint: tint(estAgent.brandColor), showIcon: showIcon)
+            WindowEstimateLabel(agent: estAgent, block: block, today: today, tint: tint(estAgent.brandColor), showIcon: showIcon, spacing: gap)
         case .windowEstimate(_, _, let today):
             agentTokens(today, agent: agent, showIcon: showIcon)
         case .tokens(let total):
@@ -297,7 +295,9 @@ struct MenuBarLabel: View {
     private func agentTokens(_ total: Int, agent: AgentKind, showIcon: Bool) -> some View {
         HStack(spacing: gap) {
             if showIcon {
-                AgentLogo(agent: agent, size: MenuBarLabel.graphHeight).foregroundStyle(tint(agent.brandColor))
+                AgentLogo(agent: agent, size: VibeRing.menuBarSize)
+                    .frame(width: MenuBarIcon.width, height: MenuBarIcon.height)
+                    .foregroundStyle(tint(agent.brandColor))
             }
             value(AgentUsageStore.shared.sample.scanned ? Fmt.tokens(total) : "–", width: 34)
         }
@@ -308,13 +308,11 @@ struct MenuBarLabel: View {
         let pinned = settings.clock.menuBarWorldClocks
         let hasNepaliDate = settings.clock.nepaliCalendarEnabled && settings.clock.nepaliDateInMenuBar
         let hasClockText = style != .calendarIconOnly
-        let hasTrailingAfterIcon = hasClockText || hasNepaliDate || !pinned.isEmpty
         return HStack(spacing: gap) {
             if style == .iconAndValue {
-                Image(systemName: "clock").font(iconFont)
+                MenuBarIcon(systemName: "clock")
             } else if style == .calendarIcon || style == .calendarIconOnly {
                 CalendarDayIcon(date: now, style: settings.clock.calendarIconStyle)
-                    .padding(.trailing, hasTrailingAfterIcon ? 5 : 0)
             }
             if hasClockText {
                 Text(now, format: settings.clock.formatStyle)
@@ -418,13 +416,34 @@ struct CalendarDayIcon: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(width: iconWidth, height: 16.5)
+        .frame(width: iconWidth, height: MenuBarLabel.iconHeight)
         .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                 .strokeBorder(.primary, lineWidth: 1.1)
         )
         .accessibilityHidden(true)
+    }
+}
+
+/// Uniform fixed-box menu bar symbol so every module's icon uses the exact same width and height.
+struct MenuBarIcon: View {
+    static let width: CGFloat = 16
+    static let height: CGFloat = 16
+
+    let systemName: String
+    var renderingMode: SymbolRenderingMode? = nil
+    var weight: Font.Weight = .medium
+    var width: CGFloat = MenuBarIcon.width
+    var height: CGFloat = MenuBarIcon.height
+
+    var body: some View {
+        Image(systemName: systemName)
+            .resizable()
+            .scaledToFit()
+            .symbolRenderingMode(renderingMode)
+            .fontWeight(weight)
+            .frame(width: width, height: height, alignment: .center)
     }
 }
 
@@ -510,11 +529,16 @@ struct AgentLimitsLabel: View {
     /// Swap the countdown for the run-out time (same slot, so the width never changes) while the limit would run out.
     var showRunOut = false
     var showIcon = true
+    var spacing: CGFloat = 4
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            HStack(spacing: 4) {
-                if showIcon { AgentLogo(agent: agent, size: MenuBarLabel.graphHeight).foregroundStyle(tint) }
+            HStack(spacing: spacing) {
+                if showIcon {
+                    AgentLogo(agent: agent, size: VibeRing.menuBarSize)
+                        .frame(width: MenuBarIcon.width, height: MenuBarIcon.height)
+                        .foregroundStyle(tint)
+                }
                 VStack(alignment: .trailing, spacing: -1) {
                     ForEach(limits.prefix(2), id: \.key) { limit in
                         HStack(spacing: 3) {
@@ -554,12 +578,17 @@ struct WindowEstimateLabel: View {
     let today: Int
     let tint: Color
     var showIcon = true
+    var spacing: CGFloat = 4
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let reset = RateWindow(usedPercent: 0, windowMinutes: 300, resetsAt: block.end).countdown(now: context.date)
-            HStack(spacing: 4) {
-                if showIcon { AgentLogo(agent: agent, size: MenuBarLabel.graphHeight).foregroundStyle(tint) }
+            HStack(spacing: spacing) {
+                if showIcon {
+                    AgentLogo(agent: agent, size: VibeRing.menuBarSize)
+                        .frame(width: MenuBarIcon.width, height: MenuBarIcon.height)
+                        .foregroundStyle(tint)
+                }
                 VStack(alignment: .trailing, spacing: -1) {
                     HStack(spacing: 3) {
                         Text(Fmt.tokens(block.tokens.total)).frame(width: 30, alignment: .trailing)

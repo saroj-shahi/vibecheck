@@ -4,9 +4,12 @@ import SwiftUI
 /// Health ring: full when vibing, two-thirds when mid, one-third when cooked. In the menu bar it stays
 /// monochrome while vibing and only takes a color when something's wrong.
 struct VibeRing: View {
+    static let menuBarSize: CGFloat = 14
+    static let menuBarLineWidth: CGFloat = 2.0
+
     let vibe: Vibe
-    var size: CGFloat = 16
-    var lineWidth: CGFloat = 2.25
+    var size: CGFloat = VibeRing.menuBarSize
+    var lineWidth: CGFloat = VibeRing.menuBarLineWidth
     /// nil: follow Settings (monochrome unless "Always color the ring" is on).
     var monochromeWhenVibing: Bool?
     /// A keep-awake session runs: a small cup sits in the ring's centre.
@@ -47,17 +50,20 @@ struct VibeRing: View {
         .accessibilityAddTraits(.isImage)
         .accessibilityLabel(awake ? "Vibe: \(vibe.title). Keeping your Mac awake." : "Vibe: \(vibe.title)")
 
-        if reduceMotion {
-            ring
-        } else {
-            // One small bounce when the state changes.
-            ring.keyframeAnimator(initialValue: 1.0, trigger: vibe) { content, scale in
-                content.scaleEffect(scale)
-            } keyframes: { _ in
-                SpringKeyframe(1.18, duration: 0.16)
-                SpringKeyframe(1.0, duration: 0.3)
+        Group {
+            if reduceMotion {
+                ring
+            } else {
+                // One small bounce when the state changes.
+                ring.keyframeAnimator(initialValue: 1.0, trigger: vibe) { content, scale in
+                    content.scaleEffect(scale)
+                } keyframes: { _ in
+                    SpringKeyframe(1.18, duration: 0.16)
+                    SpringKeyframe(1.0, duration: 0.3)
+                }
             }
         }
+        .frame(width: max(size, MenuBarIcon.width), height: max(size, MenuBarIcon.height))
     }
 
     /// The custom SF Symbol (`vibe.ring.<state>`, from `scripts/render_ring_symbol.swift`) when the app's asset
@@ -414,7 +420,7 @@ struct VibeItemLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: settings.menuBar.spacing.between) {
+        HStack(spacing: settings.menuBar.between) {
             if settings.menuBar.ringVisible {
                 HStack(spacing: 4) {
                     VibeRing(vibe: stats.vibe.vibe, awake: AwakeCup.inRing(settings))
@@ -428,6 +434,6 @@ struct VibeItemLabel: View {
             }
             if AwakeCup.isShown(settings) { AwakeCup() }
         }
-            .padding(.horizontal, max(settings.menuBar.spacing.padding, 2))
+            .padding(.horizontal, max(settings.menuBar.padding, 2))
     }
 }

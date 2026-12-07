@@ -18,14 +18,14 @@ extension AppDelegate {
                     NSLog("%@", "VibeCheck deck-demo item \(item.kind) shown=\(item.fit.visibleCount.map(String.init) ?? "all"): window=\(NSStringFromRect(window.frame)) buttonOnScreen=\(NSStringFromRect(inScreen)) screen=\(NSStringFromRect(window.screen?.frame ?? .zero)) visible=\(NSStringFromRect(window.screen?.visibleFrame ?? .zero))")
                 }
                 // What the combined item would show beside the notch, using the real label widths.
-                let spacing = self.settings.menuBar.spacing
+                let menuBar = self.settings.menuBar
                 let widths = self.settings.orderedModules.map { module in
                     NSHostingView(rootView: MenuBarLabel(module: module, padded: false)
                         .environment(self.stats).environment(self.settings)).fittingSize.width
                 }
                 let chip = NSHostingView(rootView: HiddenCountChip(count: 8)).fittingSize.width
                 for room in [189.0, 300.0] {
-                    let fitted = NotchFit.visibleCount(itemWidths: widths, fixed: 16 + spacing.padding * 2, gap: spacing.between,
+                    let fitted = NotchFit.visibleCount(itemWidths: widths, fixed: 16 + menuBar.padding * 2, gap: menuBar.between,
                                                        chipWidth: chip, available: room)
                     let count = NotchFit.capped(fitted: fitted, total: widths.count, cap: self.settings.menuBar.notchMaxStats)
                     let names = count.map { self.settings.orderedModules.prefix($0).map(\.title).joined(separator: ", ") } ?? "all"

@@ -108,6 +108,7 @@ struct ModuleSettings: View {
                 ForEach(module.labelStyles) { Text($0.title(for: module)).tag($0) }
             }
             ModuleOptionRows(module: module)
+            elementSpacingRow
         } header: {
             Text("Menu bar")
         } footer: {
@@ -115,6 +116,41 @@ struct ModuleSettings: View {
                 .settingsFooter()
         }
         .disabled(!isOn)
+    }
+
+    private var elementSpacingRow: some View {
+        let custom = settings.options(module).elementSpacing
+        let resolved = custom.map(CGFloat.init) ?? settings.menuBar.inner
+        return LabeledContent {
+            HStack(spacing: 8) {
+                Slider(
+                    value: Binding(
+                        get: { Double(resolved) },
+                        set: { newValue in
+                            let rounded = Int(newValue.rounded())
+                            settings.updateOptions(module) { $0.elementSpacing = rounded }
+                        }
+                    ),
+                    in: Double(MenuBarSpacing.elementRange.lowerBound)...Double(MenuBarSpacing.elementRange.upperBound),
+                    step: 1
+                )
+                .frame(width: 140)
+                Text("\(Int(resolved.rounded())) pt")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(custom != nil ? .primary : .secondary)
+                    .frame(width: 34, alignment: .trailing)
+                if custom != nil {
+                    Button("Reset") {
+                        settings.updateOptions(module) { $0.elementSpacing = nil }
+                    }
+                    .controlSize(.small)
+                }
+            }
+        } label: {
+            Text("Element spacing")
+            Text(custom != nil ? "Custom for \(module.title) only." : "Using Menu Bar default (\(Int(settings.menuBar.inner)) pt).")
+        }
+        .settingsAnchor("module.\(module.rawValue).spacing")
     }
 
     private var shortcutSection: some View {

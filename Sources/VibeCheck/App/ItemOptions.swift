@@ -27,6 +27,9 @@ struct ItemOptions: Codable, Equatable {
     // Sensors
     var sensorUnit: TemperatureUnit = .celsius
 
+    /// Per-item spacing override (pt) between elements in this module's menu bar item (`nil` = Menu Bar default).
+    var elementSpacing: Int? = nil
+
     init() {}
 
     /// Decodes whatever fields are present, so options saved by an older version keep working.
@@ -43,6 +46,7 @@ struct ItemOptions: Codable, Equatable {
         diskValue = (try? c.decodeIfPresent(DiskValue.self, forKey: .diskValue)) ?? d.diskValue
         batteryValue = (try? c.decodeIfPresent(BatteryValue.self, forKey: .batteryValue)) ?? d.batteryValue
         sensorUnit = (try? c.decodeIfPresent(TemperatureUnit.self, forKey: .sensorUnit)) ?? d.sensorUnit
+        elementSpacing = (try? c.decodeIfPresent(Int.self, forKey: .elementSpacing)).map(MenuBarSpacing.clampElement)
     }
 
     /// Whether `kind` is counted (empty selection = all).

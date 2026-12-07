@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import VibeCheck
@@ -98,5 +99,19 @@ struct SettingsNavigationTests {
         #expect(AlertRule.starter(for: .accessoryBattery).duration == 0)
         #expect(AlertRule.starter(for: .gpu).threshold == 80)
         #expect(AlertRule.starter(for: .cpu).id != AlertRule.defaults[0].id)   // a new rule, not a copy
+    }
+
+    @Test @MainActor func settingsWindowPreservesNonTransparentTitlebar() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 840, height: 600),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        AppDelegate.clearSettingsSplitSeparators(in: window)
+        #expect(!window.titlebarAppearsTransparent)
+        #expect(window.titlebarSeparatorStyle == .none)
     }
 }
