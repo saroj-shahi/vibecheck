@@ -191,6 +191,28 @@ final class ClockGroup {
             if showRemindersInAgenda { RemindersStore.shared.activate(requestAccess: true) }
         }
     }
+    /// Show reminder list dots on calendar grid cells.
+    var showReminderDotsInCalendar: Bool {
+        didSet { writer.save(showReminderDotsInCalendar, "clockShowReminderDotsInCalendar", structural: false) }
+    }
+    /// Show overdue reminders at the top of the Calendar agenda.
+    var showOverdueRemindersInAgenda: Bool {
+        didSet { writer.save(showOverdueRemindersInAgenda, "clockShowOverdueRemindersInAgenda", structural: false) }
+    }
+    /// Show undated reminders in the Calendar agenda.
+    var showUndatedRemindersInAgenda: Bool {
+        didSet { writer.save(showUndatedRemindersInAgenda, "clockShowUndatedRemindersInAgenda", structural: false) }
+    }
+    /// Show completed reminders in the Calendar agenda.
+    var showCompletedRemindersInAgenda: Bool {
+        didSet { writer.save(showCompletedRemindersInAgenda, "clockShowCompletedRemindersInAgenda", structural: false) }
+    }
+    /// Reminder lists unchecked by the user (per Mac, not in settings backup).
+    var hiddenReminderListIDs: Set<String> {
+        didSet {
+            defaults.set(Array(hiddenReminderListIDs), forKey: "clockHiddenReminderListIDs")
+        }
+    }
     /// Calendars unchecked by the user (per Mac, not in settings backup).
     var hiddenCalendarIDs: Set<String> {
         didSet {
@@ -352,6 +374,11 @@ final class ClockGroup {
         hidePastEventsToday = defaults.bool(forKey: "clockHidePastEventsToday")
         showEventPlace = defaults.object(forKey: "clockShowEventPlace") as? Bool ?? true
         showRemindersInAgenda = defaults.bool(forKey: "clockShowRemindersInAgenda")
+        showReminderDotsInCalendar = defaults.object(forKey: "clockShowReminderDotsInCalendar") as? Bool ?? true
+        showOverdueRemindersInAgenda = defaults.object(forKey: "clockShowOverdueRemindersInAgenda") as? Bool ?? true
+        showUndatedRemindersInAgenda = defaults.bool(forKey: "clockShowUndatedRemindersInAgenda")
+        showCompletedRemindersInAgenda = defaults.bool(forKey: "clockShowCompletedRemindersInAgenda")
+        hiddenReminderListIDs = Set(defaults.stringArray(forKey: "clockHiddenReminderListIDs") ?? [])
         hiddenCalendarIDs = Set(defaults.stringArray(forKey: "clockHiddenCalendarIDs") ?? [])
         nextEventInMenuBar = defaults.bool(forKey: "clockNextEventInMenuBar")
         nextEventShowTitle = defaults.object(forKey: "clockNextEventShowTitle") as? Bool ?? true

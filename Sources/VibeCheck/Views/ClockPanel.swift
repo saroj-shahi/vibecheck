@@ -13,6 +13,14 @@ struct ClockPanel: View {
     @State private var selectedDate: Date?
     @State private var hoveredEventID: String?
     @State private var expandedEventID: String?
+    @State private var expandedReminderID: String?
+    @State private var confirmingDeleteReminderID: String?
+    @State private var showAddReminder = false
+    @State private var newReminderTitle = ""
+    @State private var newReminderDue: CalendarQuickDue = .selectedOrToday
+    @State private var newReminderListID = ""
+    @FocusState private var addReminderFocused: Bool
+    @State private var returnKey = TodoReturnKey()
     @State private var compactClocks = false
     /// Active calendar view mode when Nepali Calendar is enabled.
     @State private var showingNepaliCalendar = false
@@ -32,13 +40,14 @@ struct ClockPanel: View {
         let _ = NepaliCalendarUpdater.shared.revision
         let displayDate = TimeTravel.targetDate(from: now, offsetMinutes: travelMinutes)
         let calEnabled = settings.clock.showCalendarEvents
+        let remindersEnabled = settings.clock.showRemindersInAgenda
         let nepaliEnabled = settings.clock.nepaliCalendarEnabled
         let nepaliActive = nepaliEnabled && showingNepaliCalendar
         let showNepaliHolidaysSection = nepaliActive && settings.clock.showNepaliHolidays
         let monthHolidays: [ResolvedNepaliHoliday] = showNepaliHolidaysSection
             ? NepaliHolidays.eventsInMonth(year: viewedBSMonth.year, month: viewedBSMonth.month)
             : []
-        let hasMiddleSection = calEnabled || showNepaliHolidaysSection
+        let hasMiddleSection = calEnabled || remindersEnabled || showNepaliHolidaysSection
         let visibleEvents: [CalendarEvent] = calEnabled && calendarStore.access == .granted
             ? CalendarLogic.filter(calendarStore.events,
                                    hiddenCalendarIDs: settings.clock.hiddenCalendarIDs,
@@ -46,11 +55,15 @@ struct ClockPanel: View {
                                    hidePastToday: settings.clock.hidePastEventsToday,
                                    now: now)
             : []
-        let dots = calEnabled && calendarStore.access == .granted
-            ? CalendarLogic.dotColors(for: visibleEvents).mapValues { list in
-                list.map { Color(red: $0.0, green: $0.1, blue: $0.2) }
-            }
+        let eventDotTuples = calEnabled && calendarStore.access == .granted
+            ? CalendarLogic.dotColors(for: visibleEvents)
             : [:]
+        let reminderDotTuples = remindersEnabled && settings.clock.showReminderDotsInCalendar && remindersStore.access == .granted
+            ? CalendarReminderLogic.dotColors(for: remindersStore.calendarOpen,
+                                              hiddenListIDs: settings.clock.hiddenReminderListIDs)
+            : [:]
+        let dots = CalendarReminderLogic.mergeDotColors(events: eventDotTuples, reminders: reminderDotTuples)
+            .mapValues { list in list.map { Color(red: $0.0, green: $0.1, blue: $0.2) } }
         let hoveredDays: Set<Date> = {
             guard let hoveredEventID, let ev = visibleEvents.first(where: { $0.id == hoveredEventID }) else { return [] }
             return Set(ev.spannedDays())
@@ -84,7 +97,8 @@ struct ClockPanel: View {
                             if settings.clock.showCalendarEvents {
                                 calendarStore.ensureMonthLoaded(month)
                             }
-                        }
+                        },
+                        optionsMenu: { calendarOptionsMenu(now: now, nepaliActive: nepaliActive) }
                     )
                 } else {
                     MonthCalendar(today: now,
@@ -97,7 +111,8 @@ struct ClockPanel: View {
                                       if settings.clock.showCalendarEvents {
                                           calendarStore.ensureMonthLoaded(month)
                                       }
-                                  })
+                                  },
+                                  optionsMenu: { calendarOptionsMenu(now: now, nepaliActive: nepaliActive) })
                 }
 
                 if nepaliEnabled && showDateConverter {
@@ -115,8 +130,8 @@ struct ClockPanel: View {
             if hasMiddleSection {
                 Divider().padding(.horizontal, 16)
 
-                if calEnabled {
-                    calendarAgendaHeader(now: now, events: visibleEvents)
+                if calEnabled || remindersEnabled {
+                    calendarAgendaHeader(now: now, events: visibleEvents, calEnabled: calEnabled, remindersEnabled: remindersEnabled)
                         .padding(.horizontal, 16)
                         .padding(.top, 10)
                         .padding(.bottom, 6)
@@ -132,7 +147,7 @@ struct ClockPanel: View {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 10) {
                         if showNepaliHolidaysSection {
-                            if calEnabled {
+                            if calEnabled || remindersEnabled {
                                 nepaliHolidaysHeader(count: monthHolidays.count)
                             }
                             NepaliHolidaysListView(
@@ -143,12 +158,12 @@ struct ClockPanel: View {
                                     selectedDate = day
                                 }
                             )
-                            if calEnabled {
+                            if calEnabled || remindersEnabled {
                                 Divider()
                             }
                         }
-                        if calEnabled {
-                            calendarAgendaBody(now: now, events: visibleEvents)
+                        if calEnabled || remindersEnabled {
+                            calendarAgendaBody(now: now, events: visibleEvents, calEnabled: calEnabled, remindersEnabled: remindersEnabled)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -204,7 +219,7 @@ struct ClockPanel: View {
                 calendarStore.activate(requestAccess: false)
             }
             if settings.clock.showRemindersInAgenda {
-                remindersStore.ensureStarted()
+                remindersStore.activate(requestAccess: false)
             }
         }
         .onDisappear {
@@ -212,6 +227,36 @@ struct ClockPanel: View {
             travelMinutes = 0
             hoveredEventID = nil
             showDateConverter = false
+            showAddReminder = false
+            expandedReminderID = nil
+            confirmingDeleteReminderID = nil
+            returnKey.remove()
+        }
+        .onChange(of: settings.clock.showRemindersInAgenda) { _, enabled in
+            if enabled {
+                remindersStore.activate(requestAccess: true)
+            } else {
+                showAddReminder = false
+                expandedReminderID = nil
+                confirmingDeleteReminderID = nil
+            }
+        }
+        .onChange(of: addReminderFocused) { _, focused in
+            if focused {
+                returnKey.install(
+                    onReturn: { submitNewReminder(now: ticker.now); return true },
+                    onEscape: {
+                        if !newReminderTitle.isEmpty {
+                            newReminderTitle = ""
+                        } else {
+                            withAnimation(.easeOut(duration: 0.15)) { showAddReminder = false }
+                        }
+                        return true
+                    }
+                )
+            } else {
+                returnKey.remove()
+            }
         }
         .onChange(of: settings.clock.nepaliCalendarEnabled) { _, enabled in
             if enabled {
@@ -291,13 +336,115 @@ struct ClockPanel: View {
         }
     }
 
-    // MARK: - Calendar Agenda
+    // MARK: - Calendar Options & Agenda
 
-    private func calendarAgendaHeader(now: Date, events: [CalendarEvent]) -> some View {
+    private func calendarOptionsMenu(now: Date, nepaliActive: Bool) -> AnyView {
+        @Bindable var settings = settings
+        return AnyView(
+            Menu {
+                Toggle("Calendar Events", isOn: $settings.clock.showCalendarEvents)
+                Toggle("Apple Reminders", isOn: $settings.clock.showRemindersInAgenda)
+                if !nepaliActive {
+                    Toggle("Week Numbers", isOn: $settings.clock.showWeekNumbersInCalendar)
+                }
+                if settings.clock.showCalendarEvents {
+                    Divider()
+                    Menu("Upcoming Range") {
+                        ForEach([1, 3, 7, 14], id: \.self) { days in
+                            Button {
+                                settings.clock.calendarDaysAhead = days
+                            } label: {
+                                let title = days == 1 ? String(localized: "Today only") : String(localized: "Next \(String(days)) days")
+                                if settings.clock.calendarDaysAhead == days {
+                                    Label(title, systemImage: "checkmark")
+                                } else {
+                                    Text(title)
+                                }
+                            }
+                        }
+                    }
+                    Toggle("All-Day Events", isOn: $settings.clock.showAllDayEvents)
+                    Toggle("Hide Past Events Today", isOn: $settings.clock.hidePastEventsToday)
+                    Toggle("Location & Meeting Link", isOn: $settings.clock.showEventPlace)
+                }
+                if settings.clock.showRemindersInAgenda {
+                    Divider()
+                    Toggle("Reminder Dots on Calendar", isOn: $settings.clock.showReminderDotsInCalendar)
+                    Toggle("Overdue Reminders", isOn: $settings.clock.showOverdueRemindersInAgenda)
+                    Toggle("Undated Reminders", isOn: $settings.clock.showUndatedRemindersInAgenda)
+                    Toggle("Completed Reminders", isOn: $settings.clock.showCompletedRemindersInAgenda)
+                }
+                Divider()
+                if settings.clock.showRemindersInAgenda && remindersStore.access == .granted {
+                    Button("New Reminder…") {
+                        openAddReminderBar()
+                    }
+                }
+                Button("Open Apple Calendar") {
+                    CalendarDateHelper.openCalendarApp(at: selectedDate ?? now)
+                }
+                Button("Open Reminders") {
+                    RemindersStore.openRemindersApp()
+                }
+                Divider()
+                Button("Calendar Settings…") {
+                    SettingsRouter.shared.clockTab = .calendar
+                    SettingsRouter.shared.open(.module(.clock))
+                    (NSApp.delegate as? AppDelegate)?.showSettings()
+                }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+                    .background(
+                        Capsule()
+                            .fill(.primary.opacity(0.06))
+                            .overlay(Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 0.75))
+                    )
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Calendar options")
+            .accessibilityLabel("Calendar options")
+        )
+    }
+
+    private func openAddReminderBar() {
+        newReminderDue = .selectedOrToday
+        if newReminderListID.isEmpty {
+            newReminderListID = remindersStore.selectedList?.id ?? remindersStore.lists.first?.id ?? ""
+        }
+        withAnimation(.easeOut(duration: 0.15)) {
+            showAddReminder = true
+        }
+        DispatchQueue.main.async {
+            addReminderFocused = true
+        }
+    }
+
+    private func submitNewReminder(now: Date) {
+        let trimmed = newReminderTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let due = newReminderDue.date(selectedDate: selectedDate, now: now)
+        let targetListID = newReminderListID.isEmpty ? nil : newReminderListID
+        newReminderTitle = ""
+        remindersStore.add(title: trimmed, due: due, listID: targetListID)
+    }
+
+    private func calendarAgendaHeader(now: Date, events: [CalendarEvent], calEnabled: Bool, remindersEnabled: Bool) -> some View {
         HStack(spacing: 6) {
-            SectionTitle(text: selectedDate == nil ? "Upcoming" : "Events")
+            let title: LocalizedStringKey = {
+                if selectedDate != nil {
+                    return calEnabled ? "Schedule" : "Reminders"
+                }
+                return calEnabled ? "Upcoming" : "Reminders"
+            }()
+            SectionTitle(text: title)
             Spacer()
-            if calendarStore.access == .granted,
+            if calEnabled,
+               calendarStore.access == .granted,
                let joinable = CalendarLogic.nextJoinableCall(in: events, now: now, lookaheadMinutes: 15),
                let link = joinable.videoCall {
                 Button {
@@ -315,52 +462,154 @@ struct ClockPanel: View {
                 .buttonStyle(.plain)
                 .help("Join \(joinable.title)")
             }
+            if remindersEnabled && remindersStore.access == .granted {
+                Button {
+                    if showAddReminder {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            showAddReminder = false
+                            addReminderFocused = false
+                        }
+                    } else {
+                        openAddReminderBar()
+                    }
+                } label: {
+                    Image(systemName: showAddReminder ? "xmark" : "plus")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(showAddReminder ? Color.accentColor : .secondary)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(.primary.opacity(showAddReminder ? 0.12 : 0.06)))
+                }
+                .buttonStyle(.plain)
+                .help(showAddReminder ? "Close add reminder" : "Add reminder")
+                .accessibilityLabel(showAddReminder ? "Close add reminder" : "Add reminder")
+            }
         }
     }
 
     @ViewBuilder
-    private func calendarAgendaBody(now: Date, events: [CalendarEvent]) -> some View {
+    private func calendarAgendaBody(now: Date, events: [CalendarEvent], calEnabled: Bool, remindersEnabled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-
-            switch calendarStore.access {
-            case .notAsked:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Connect Apple Calendar to see upcoming events and one-click video call links here.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Connect Calendar") { calendarStore.activate(requestAccess: true) }
-                        .controlSize(.small)
-                }
-            case .denied, .writeOnly, .restricted:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(calendarStore.access == .restricted
-                         ? "Calendar access is restricted on this Mac."
-                         : "VibeCheck isn't allowed to read Calendars. Turn it on in System Settings › Privacy & Security › Calendars.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if calendarStore.access != .restricted {
-                        Button("Open Privacy Settings") { CalendarStore.openPrivacySettings() }
+            if calEnabled && calendarStore.access != .granted {
+                switch calendarStore.access {
+                case .notAsked:
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Connect Apple Calendar to see upcoming events and one-click video call links here.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Button("Connect Calendar") { calendarStore.activate(requestAccess: true) }
                             .controlSize(.small)
                     }
+                case .denied, .writeOnly, .restricted:
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(calendarStore.access == .restricted
+                             ? "Calendar access is restricted on this Mac."
+                             : "VibeCheck isn't allowed to read Calendars. Turn it on in System Settings › Privacy & Security › Calendars.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if calendarStore.access != .restricted {
+                            Button("Open Privacy Settings") { CalendarStore.openPrivacySettings() }
+                                .controlSize(.small)
+                        }
+                    }
+                case .granted:
+                    EmptyView()
                 }
-            case .granted:
+            }
+
+            if remindersEnabled && remindersStore.access != .granted {
+                switch remindersStore.access {
+                case .notAsked:
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Connect Apple Reminders to view and check off reminders alongside your schedule.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Button("Connect Reminders") { remindersStore.activate(requestAccess: true) }
+                            .controlSize(.small)
+                    }
+                case .denied, .writeOnly, .restricted:
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(remindersStore.access == .restricted
+                             ? "Reminders access is restricted on this Mac."
+                             : "VibeCheck isn't allowed to read Reminders. Turn it on in System Settings › Privacy & Security › Reminders.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if remindersStore.access != .restricted {
+                            Button("Open Privacy Settings") { RemindersStore.openPrivacySettings() }
+                                .controlSize(.small)
+                        }
+                    }
+                case .granted:
+                    EmptyView()
+                }
+            }
+
+            if remindersEnabled && remindersStore.access == .granted && showAddReminder {
+                addReminderBar(now: now)
+            }
+
+            let calReady = calEnabled && calendarStore.access == .granted
+            let remReady = remindersEnabled && remindersStore.access == .granted
+            if calReady || remReady {
                 let startDay = selectedDate ?? now
                 let spanDays = selectedDate == nil ? settings.clock.calendarDaysAhead : 1
-                let groups = CalendarLogic.groupByDay(events, from: startDay, days: spanDays)
-                let agendaReminders = remindersForAgenda(from: startDay, days: spanDays)
-                if !calendarStore.loaded {
+                let groups = calReady ? CalendarLogic.groupByDay(events, from: startDay, days: spanDays) : []
+                let agendaReminders = remReady
+                    ? CalendarReminderLogic.agenda(
+                        open: remindersStore.calendarOpen,
+                        completed: remindersStore.calendarCompleted,
+                        from: startDay,
+                        days: spanDays,
+                        selectedSingleDay: selectedDate != nil,
+                        hiddenListIDs: settings.clock.hiddenReminderListIDs,
+                        showOverdue: settings.clock.showOverdueRemindersInAgenda,
+                        showUndated: settings.clock.showUndatedRemindersInAgenda,
+                        showCompleted: settings.clock.showCompletedRemindersInAgenda,
+                        now: now
+                    )
+                    : CalendarReminderLogic.AgendaReminders()
+                let stillLoading = (calReady && !calendarStore.loaded) && (remReady ? !remindersStore.loaded : true)
+                    || (remReady && !remindersStore.loaded && !calReady)
+
+                if stillLoading && groups.isEmpty && agendaReminders.isEmpty {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                 } else if groups.isEmpty && agendaReminders.isEmpty {
-                    Text(selectedDate == nil
-                         ? String(localized: "No events in the next \(settings.clock.calendarDaysAhead) days.")
-                         : String(localized: "No events on this day."))
-                        .font(.callout).foregroundStyle(.secondary)
+                    if !showAddReminder {
+                        Text(emptyAgendaMessage(calReady: calReady, remReady: remReady))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 } else {
+                    let showListBadge = remindersStore.allLists.count > 1
+                    let dayMap = Dictionary(uniqueKeysWithValues: groups.map { ($0.day, $0.events) })
+                    let allDays = Set(dayMap.keys).union(agendaReminders.byDay.keys).sorted()
+
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(groups) { group in
+                        if !agendaReminders.overdue.isEmpty {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(CalendarLogic.dayHeader(group.day, today: now))
+                                HStack(spacing: 5) {
+                                    Text("Overdue")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.orange)
+                                    Text("\(agendaReminders.overdue.count)")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(.orange)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(Color.orange.opacity(0.14)))
+                                }
+                                ForEach(agendaReminders.overdue.prefix(12)) { item in
+                                    reminderRow(item, now: now, showListBadge: showListBadge)
+                                }
+                                if agendaReminders.overdue.count > 12 {
+                                    Text("+\(agendaReminders.overdue.count - 12) more")
+                                        .font(.caption2).foregroundStyle(.tertiary).padding(.leading, 10)
+                                }
+                            }
+                        }
+
+                        ForEach(allDays, id: \.self) { day in
+                            let dayEvents = dayMap[day] ?? []
+                            let dayReminders = agendaReminders.byDay[day] ?? []
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(CalendarLogic.dayHeader(day, today: now))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
-                                ForEach(group.events.prefix(12)) { event in
+                                ForEach(dayEvents.prefix(12)) { event in
                                     CalendarEventRow(
                                         event: event,
                                         now: now,
@@ -377,19 +626,42 @@ struct ClockPanel: View {
                                         }
                                     )
                                 }
-                                if group.events.count > 12 {
-                                    Text("+\(group.events.count - 12) more")
+                                if dayEvents.count > 12 {
+                                    Text("+\(dayEvents.count - 12) more")
+                                        .font(.caption2).foregroundStyle(.tertiary).padding(.leading, 10)
+                                }
+                                ForEach(dayReminders.prefix(12)) { item in
+                                    reminderRow(item, now: now, showListBadge: showListBadge)
+                                }
+                                if dayReminders.count > 12 {
+                                    Text("+\(dayReminders.count - 12) more")
                                         .font(.caption2).foregroundStyle(.tertiary).padding(.leading, 10)
                                 }
                             }
                         }
-                        if !agendaReminders.isEmpty {
+
+                        if !agendaReminders.undated.isEmpty {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Reminders").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                ForEach(agendaReminders.prefix(6)) { item in
-                                    AgendaReminderRow(item: item) {
-                                        remindersStore.setCompleted(item, true)
-                                    }
+                                Text("No Due Date")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                ForEach(agendaReminders.undated.prefix(12)) { item in
+                                    reminderRow(item, now: now, showListBadge: showListBadge)
+                                }
+                                if agendaReminders.undated.count > 12 {
+                                    Text("+\(agendaReminders.undated.count - 12) more")
+                                        .font(.caption2).foregroundStyle(.tertiary).padding(.leading, 10)
+                                }
+                            }
+                        }
+
+                        if !agendaReminders.completed.isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Completed")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                ForEach(agendaReminders.completed.prefix(8)) { item in
+                                    reminderRow(item, now: now, showListBadge: showListBadge)
                                 }
                             }
                         }
@@ -399,15 +671,133 @@ struct ClockPanel: View {
         }
     }
 
-    private func remindersForAgenda(from startDay: Date, days: Int) -> [TodoItem] {
-        guard settings.clock.showRemindersInAgenda, remindersStore.access == .granted else { return [] }
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: startDay)
-        guard let end = cal.date(byAdding: .day, value: days, to: start) else { return [] }
-        return remindersStore.open.filter { item in
-            guard let due = item.due else { return false }
-            return due >= start && due < end
+    private func emptyAgendaMessage(calReady: Bool, remReady: Bool) -> String {
+        if selectedDate != nil {
+            if calReady && remReady { return String(localized: "No events or reminders on this day.") }
+            return remReady && !calReady ? String(localized: "No reminders on this day.") : String(localized: "No events on this day.")
         }
+        let days = settings.clock.calendarDaysAhead
+        if calReady && remReady { return String(localized: "No events or reminders in the next \(String(days)) days.") }
+        if remReady && !calReady { return String(localized: "No upcoming reminders.") }
+        return String(localized: "No events in the next \(String(days)) days.")
+    }
+
+    private func addReminderBar(now: Date) -> some View {
+        let selectedList = remindersStore.lists.first(where: { $0.id == newReminderListID })
+            ?? remindersStore.selectedList
+            ?? remindersStore.lists.first
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                TextField("Add reminder…", text: $newReminderTitle)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .focused($addReminderFocused)
+                    .onSubmit { submitNewReminder(now: now) }
+                if !newReminderTitle.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button { submitNewReminder(now: now) } label: { KeyCap(text: "↩") }
+                        .buttonStyle(.plain)
+                        .help("Add reminder")
+                }
+            }
+            HStack(spacing: 6) {
+                Menu {
+                    ForEach(CalendarQuickDue.allCases) { option in
+                        Button {
+                            newReminderDue = option
+                        } label: {
+                            let label = option.title(selectedDate: selectedDate)
+                            if option == newReminderDue { Label(label, systemImage: "checkmark") } else { Text(label) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "calendar").font(.system(size: 10))
+                        Text(newReminderDue.shortTitle(selectedDate: selectedDate)).font(.caption2.weight(.medium))
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                    .foregroundStyle(Color.accentColor)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+
+                if remindersStore.lists.count > 1, let selectedList {
+                    Menu {
+                        ForEach(remindersStore.lists) { list in
+                            Button {
+                                newReminderListID = list.id
+                            } label: {
+                                if list.id == selectedList.id { Label(list.title, systemImage: "checkmark") } else { Text(list.title) }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color(red: selectedList.red, green: selectedList.green, blue: selectedList.blue))
+                                .frame(width: 6, height: 6)
+                            Text(selectedList.title).font(.caption2.weight(.medium)).lineLimit(1)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(.quaternary.opacity(0.7)))
+                        .foregroundStyle(.secondary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
+                Spacer()
+                Button("Cancel") {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        showAddReminder = false
+                        addReminderFocused = false
+                    }
+                }
+                .buttonStyle(.borderless)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.quaternary.opacity(0.6)))
+    }
+
+    private func reminderRow(_ item: TodoItem, now: Date, showListBadge: Bool) -> some View {
+        AgendaReminderRow(
+            item: item,
+            now: now,
+            showListBadge: showListBadge,
+            expanded: expandedReminderID == item.id,
+            confirmingDelete: confirmingDeleteReminderID == item.id,
+            onToggle: { remindersStore.setCompleted(item, !item.completed) },
+            onToggleExpand: {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    expandedReminderID = expandedReminderID == item.id ? nil : item.id
+                    confirmingDeleteReminderID = nil
+                }
+            },
+            onReschedule: { due in
+                remindersStore.setDue(item, due: due, hasTime: false)
+            },
+            onDelete: {
+                if confirmingDeleteReminderID == item.id {
+                    confirmingDeleteReminderID = nil
+                    expandedReminderID = nil
+                    remindersStore.delete(item)
+                } else {
+                    confirmingDeleteReminderID = item.id
+                }
+            },
+            onCancelDelete: {
+                if confirmingDeleteReminderID == item.id {
+                    confirmingDeleteReminderID = nil
+                }
+            }
+        )
     }
 
     // MARK: - World Clocks
@@ -675,27 +1065,186 @@ private struct CalendarEventRow: View {
     }
 }
 
+private enum CalendarQuickDue: String, CaseIterable, Identifiable {
+    case selectedOrToday, tomorrow, nextWeek, none
+    var id: String { rawValue }
+
+    func title(selectedDate: Date?, calendar: Calendar = .current) -> String {
+        switch self {
+        case .selectedOrToday:
+            if let selectedDate, !calendar.isDateInToday(selectedDate) {
+                return selectedDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            }
+            return String(localized: "Today")
+        case .tomorrow: return String(localized: "Tomorrow")
+        case .nextWeek: return String(localized: "Next week")
+        case .none: return String(localized: "No due date")
+        }
+    }
+
+    func shortTitle(selectedDate: Date?, calendar: Calendar = .current) -> String {
+        switch self {
+        case .selectedOrToday:
+            if let selectedDate, !calendar.isDateInToday(selectedDate) {
+                return selectedDate.formatted(.dateTime.day().month(.abbreviated))
+            }
+            return String(localized: "Today")
+        case .tomorrow: return String(localized: "Tmrw")
+        case .nextWeek: return String(localized: "+7d")
+        case .none: return String(localized: "None")
+        }
+    }
+
+    func date(selectedDate: Date?, now: Date, calendar: Calendar = .current) -> Date? {
+        let base = calendar.startOfDay(for: now)
+        switch self {
+        case .selectedOrToday:
+            return selectedDate.map { calendar.startOfDay(for: $0) } ?? base
+        case .tomorrow:
+            return calendar.date(byAdding: .day, value: 1, to: base)
+        case .nextWeek:
+            return calendar.date(byAdding: .day, value: 7, to: base)
+        case .none:
+            return nil
+        }
+    }
+}
+
 private struct AgendaReminderRow: View {
     let item: TodoItem
-    let onComplete: () -> Void
+    let now: Date
+    let showListBadge: Bool
+    let expanded: Bool
+    let confirmingDelete: Bool
+    let onToggle: () -> Void
+    let onToggleExpand: () -> Void
+    let onReschedule: (Date?) -> Void
+    let onDelete: () -> Void
+    let onCancelDelete: () -> Void
+    @State private var hovering = false
+
+    private var listColor: Color { Color(red: item.red, green: item.green, blue: item.blue) }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onComplete) {
-                Image(systemName: "circle")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.orange)
+        let overdue = !item.completed && TodoLogic.bucket(item, now: now) == .overdue
+        let dueLabel = TodoLogic.dueText(item, now: now)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 8) {
+                Button(action: onToggle) {
+                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(item.completed ? .secondary : listColor)
+                }
+                .buttonStyle(.plain)
+                .help(item.completed ? "Mark as not done" : "Mark as done")
+                .accessibilityLabel(item.completed ? "Mark \(item.title) as not done" : "Mark \(item.title) as done")
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .font(.callout)
+                        .strikethrough(item.completed)
+                        .foregroundStyle(item.completed ? .secondary : .primary)
+                        .lineLimit(expanded ? 3 : 1)
+                    if !expanded, dueLabel != nil || (showListBadge && !item.listTitle.isEmpty) {
+                        HStack(spacing: 4) {
+                            if let dueLabel {
+                                Text(dueLabel)
+                                    .font(.caption2)
+                                    .foregroundStyle(overdue ? Color.orange : .secondary)
+                            }
+                            if showListBadge && !item.listTitle.isEmpty {
+                                if dueLabel != nil {
+                                    Text("·").font(.caption2).foregroundStyle(.tertiary)
+                                }
+                                Text(item.listTitle)
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onToggleExpand)
             }
-            .buttonStyle(.plain)
-            .help("Mark as done")
-            Text(item.title).font(.callout).lineLimit(1)
-            Spacer()
-            if let due = TodoLogic.dueText(item, now: Date()) {
-                Text(due).font(.caption).foregroundStyle(.secondary)
+
+            if expanded {
+                VStack(alignment: .leading, spacing: 5) {
+                    if !item.listTitle.isEmpty {
+                        HStack(spacing: 5) {
+                            Circle().fill(listColor).frame(width: 6, height: 6)
+                            Text(item.listTitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if let dueLabel {
+                        Label(dueLabel, systemImage: "calendar")
+                            .font(.caption)
+                            .foregroundStyle(overdue ? Color.orange : .secondary)
+                    }
+                    if let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                        Text(notes)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                    }
+                    HStack(spacing: 8) {
+                        Menu("Reschedule") {
+                            rescheduleMenuItems
+                        }
+                        .controlSize(.mini)
+                        Button("Open in Reminders") {
+                            RemindersStore.openRemindersApp()
+                        }
+                        .controlSize(.mini)
+                        Spacer()
+                        Button(confirmingDelete ? "Confirm Delete" : "Delete", role: .destructive, action: onDelete)
+                            .controlSize(.mini)
+                            .foregroundStyle(confirmingDelete ? .red : .secondary)
+                    }
+                    .padding(.top, 2)
+                }
+                .padding(.leading, 22)
+                .padding(.bottom, 2)
             }
         }
+        .opacity(item.completed ? 0.6 : 1)
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill((hovering || expanded) ? AnyShapeStyle(.quaternary.opacity(0.55)) : AnyShapeStyle(.clear))
+        )
+        .onHover { isHovering in
+            hovering = isHovering
+            if !isHovering { onCancelDelete() }
+        }
+        .contextMenu {
+            Button(item.completed ? "Mark as Not Done" : "Mark as Done", action: onToggle)
+            Menu("Reschedule") {
+                rescheduleMenuItems
+            }
+            Button("Copy Title") { copyToPasteboard(item.title) }
+            Button("Open in Reminders") { RemindersStore.openRemindersApp() }
+            Divider()
+            Button("Delete", role: .destructive, action: onDelete)
+        }
+    }
+
+    @ViewBuilder
+    private var rescheduleMenuItems: some View {
+        let startToday = Calendar.current.startOfDay(for: now)
+        Button("Today") { onReschedule(startToday) }
+        if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: startToday) {
+            Button("Tomorrow") { onReschedule(tomorrow) }
+        }
+        if let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: startToday) {
+            Button("Next week") { onReschedule(nextWeek) }
+        }
+        if item.due != nil {
+            Divider()
+            Button("Clear Due Date") { onReschedule(nil) }
+        }
     }
 }
 
@@ -825,6 +1374,7 @@ struct MonthCalendar: View {
     /// Start-of-day dates to softly highlight (e.g. hovered multi-day event).
     var highlightedDays: Set<Date> = []
     var onMonthChange: ((Date) -> Void)? = nil
+    var optionsMenu: (() -> AnyView)? = nil
 
     @State private var monthOffset = 0
     private let calendar = Calendar.current
@@ -874,6 +1424,9 @@ struct MonthCalendar: View {
                     onPrevious: { stepYears in monthOffset -= stepYears ? 12 : 1 },
                     onNext: { stepYears in monthOffset += stepYears ? 12 : 1 }
                 )
+                if let optionsMenu {
+                    optionsMenu()
+                }
             }
 
             let columns = (showWeekNumbers ? [GridItem(.fixed(22), spacing: 2)] : [])

@@ -48,6 +48,24 @@ struct AlertSettings: View {
                     Text("An AI agent finishes a run of 10 minutes or more")
                     Text("Sends one notification when Claude Code, Codex, Copilot CLI, or OpenCode wraps up a long session.")
                 }
+                Toggle(isOn: $settings.notifyTokenReset) {
+                    Text("An AI agent's token limit resets")
+                    Text("Notifies when a 5-hour or weekly quota resets. Fine-tune timing and scope in Agents.")
+                }
+                if settings.notifyTokenReset {
+                    LabeledContent {
+                        Button("Configure…") {
+                            if let entry = SettingsSearchIndex.entries.first(where: { $0.id == "agents.tokenReset" }) {
+                                SettingsRouter.shared.reveal(entry)
+                            } else {
+                                SettingsRouter.shared.open(.module(.agents))
+                            }
+                        }
+                    } label: {
+                        Text("Token reset options")
+                        Text(tokenResetSummary)
+                    }
+                }
             } header: {
                 Text("Smart & activity alerts")
             } footer: {
@@ -85,6 +103,13 @@ struct AlertSettings: View {
             }
         }
         .settingsForm()
+    }
+
+    private var tokenResetSummary: String {
+        let when = settings.tokenResetLeadMinutes == 0
+            ? String(localized: "at reset")
+            : String(localized: "\(String(settings.tokenResetLeadMinutes)) min before")
+        return "\(settings.tokenResetScope.title) · \(when)"
     }
 }
 

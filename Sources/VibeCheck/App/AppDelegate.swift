@@ -312,6 +312,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Generation the separate items were created with; a reorder in Settings bumps it.
     private var itemGeneration = 0
     private var agentWatch = AgentWatch()
+    private var tokenResetWatch = TokenResetWatch()
+    private var lastClaudeProfileID = ClaudeProfiles.shared.selected.id
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         alerts.log = NotificationLog.shared
@@ -377,6 +379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if settings.clock.showCalendarEvents || settings.clock.nextEventInMenuBar || settings.clock.meetingAlertStyle != .off {
             CalendarStore.shared.ensureStarted()
         }
+        if settings.clock.showRemindersInAgenda {
+            RemindersStore.shared.ensureStarted()
+        }
         MeetingAlertManager.shared.start(alerts: alerts)
         HourlyChimeManager.shared.start()
         NotificationCenter.default.addObserver(forName: .vibeCheckCalendarChanged, object: nil, queue: .main) { [weak self] _ in
@@ -431,14 +436,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return false
     }
 
-    /// Opt-in "agent is done" notification after a long run. Runs are tracked even while it's off; a run's
-    /// length counts from the first write VibeCheck saw (launch, or the first scan that picked it up).
+    /// Opt-in "agent is done" and "token reset" notifications. Both track continuously so enabling
+    /// them later doesn't emit stale notifications or miss in-flight windows.
     private func watchAgents() {
-        let finished = agentWatch.update(AgentUsageStore.shared.sample.agents, now: Date())
-        guard settings.keepAwake.notifyAgentFinished else { return }
-        for run in finished {
-            let message = AgentWatch.message(run)
-            alerts.notify(title: message.title, body: message.body, kind: .agent)
+        let now = Date()
+        let sampleAgents = AgentUsageStore.shared.sample.agents
+        let finished = agentWatch.update(sampleAgents, now: now)
+        if settings.keepAwake.notifyAgentFinished {
+            for run in finished {
+                let message = AgentWatch.message(run)
+                alerts.notify(title: message.title, body: message.body, kind: .agent)
+            }
+        }
+
+        let profileID = ClaudeProfiles.shared.selected.id
+        if profileID != lastClaudeProfileID {
+            lastClaudeProfileID = profileID
+            tokenResetWatch.clear(agent: .claude)
+        }
+        let resets = tokenResetWatch.update(sampleAgents, now: now, config: settings.tokenResetConfig)
+        if settings.notifyTokenReset {
+            for event in resets {
+                let message = TokenResetWatch.message(event)
+                alerts.notify(title: message.title, body: message.body, kind: .agent)
+                if event.leadMinutes == 0 {
+                    switch event.agent {
+                    case .claude: ClaudeLiveLimits.shared.refreshAfterReset()
+                    case .antigravity: AntigravityLiveLimits.shared.refreshAfterReset()
+                    default: break
+                    }
+                }
+            }
         }
     }
 

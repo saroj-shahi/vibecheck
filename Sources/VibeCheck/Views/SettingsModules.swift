@@ -34,8 +34,8 @@ extension Module {
         case .disk: "storage ssd free space read write"
         case .sensors: "temperature heat fans celsius fahrenheit"
         case .battery: "charge power health cycles accessories bluetooth usb"
-        case .agents: "ai claude codex copilot opencode antigravity agy tokens limits usage"
-        case .clock: "time world time zone seconds calendar events meeting zoom meet teams video call chime"
+        case .agents: "ai claude codex copilot opencode antigravity agy tokens limits usage reset notification"
+        case .clock: "time world time zone seconds calendar events reminders todo tasks meeting zoom meet teams video call chime"
         case .weather: "forecast city temperature units"
         case .todo: "todo to-do tasks reminders checklist list"
         }
@@ -59,6 +59,7 @@ struct ModuleSettings: View {
                 AgentSourcesSection()
                 ClaudeLimitsSection()
                 AntigravityLimitsSection()
+                TokenResetNotificationSection()
             case .network: PublicIPSection()
             case .clock: ClockSections()
             case .weather: WeatherSections()
@@ -418,6 +419,41 @@ private struct AntigravityLimitsSection: View {
     }
 }
 
+/// Opt-in notifications when an AI agent's token/rate-limit window resets (lives on the Agents page).
+private struct TokenResetNotificationSection: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Toggle("Notify when token limit resets", isOn: $settings.notifyTokenReset)
+                .settingsAnchor("agents.tokenReset")
+            if settings.notifyTokenReset {
+                Picker("Limits", selection: $settings.tokenResetScope) {
+                    ForEach(TokenResetScope.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Notify", selection: $settings.tokenResetLeadMinutes) {
+                    Text("When reset happens").tag(0)
+                    Text("5 minutes before").tag(5)
+                    Text("15 minutes before").tag(15)
+                }
+                Picker("Only after usage", selection: $settings.tokenResetMinUsage) {
+                    Text("Always, even if unused").tag(0)
+                    Text("Whenever any tokens were used").tag(1)
+                    Text("50% or more used").tag(50)
+                    Text("80% or more used").tag(80)
+                    Text("95% or more used").tag(95)
+                }
+            }
+        } header: {
+            Text("Token reset notifications")
+        } footer: {
+            Text("Notifies you when live plan limits (Claude Code, Antigravity, Codex, GitHub Copilot) or local 5-hour estimates reset for the agents switched on above.")
+                .settingsFooter()
+        }
+    }
+}
+
 // MARK: - Clock
 
 private struct ClockSections: View {
@@ -568,6 +604,7 @@ private struct ClockSections: View {
 
         case .calendar:
             CalendarEventsSettingsSection()
+            CalendarRemindersSettingsSection()
             NextEventSettingsSection()
             MeetingAlertsSettingsSection()
 
@@ -636,7 +673,6 @@ private struct CalendarEventsSettingsSection: View {
                     Toggle("Hide today's past events", isOn: $settings.clock.hidePastEventsToday)
                     Toggle("Show room, location and meeting link", isOn: $settings.clock.showEventPlace)
                         .settingsAnchor("clock.eventPlace")
-                    Toggle("Include dated Apple Reminders", isOn: $settings.clock.showRemindersInAgenda)
                 case .notAsked:
                     LabeledContent("Calendar access") {
                         Button("Allow Access…") { store.activate(requestAccess: true) }
@@ -691,6 +727,82 @@ private struct CalendarEventsSettingsSection: View {
                         .font(.caption)
                         .disabled(selectedCount == store.calendars.count)
                     Button("Deselect All") { settings.clock.hiddenCalendarIDs = allIDs }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .disabled(selectedCount == 0)
+                }
+            }
+        }
+    }
+}
+
+private struct CalendarRemindersSettingsSection: View {
+    @Environment(AppSettings.self) private var settings
+    private var store: RemindersStore { .shared }
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Toggle("Show Apple Reminders in calendar", isOn: $settings.clock.showRemindersInAgenda)
+                .settingsAnchor("clock.reminders")
+            if settings.clock.showRemindersInAgenda {
+                switch store.access {
+                case .granted:
+                    Toggle("Show reminder dots on calendar", isOn: $settings.clock.showReminderDotsInCalendar)
+                    Toggle("Show overdue reminders", isOn: $settings.clock.showOverdueRemindersInAgenda)
+                    Toggle("Show undated reminders", isOn: $settings.clock.showUndatedRemindersInAgenda)
+                    Toggle("Show completed reminders", isOn: $settings.clock.showCompletedRemindersInAgenda)
+                case .notAsked:
+                    LabeledContent("Reminders access") {
+                        Button("Allow Access…") { store.activate(requestAccess: true) }
+                    }
+                case .restricted:
+                    LabeledContent("Reminders access") {
+                        Text("Restricted on this Mac").foregroundStyle(.secondary)
+                    }
+                case .denied, .writeOnly:
+                    LabeledContent("Reminders access") {
+                        Button("Open Privacy Settings…") { RemindersStore.openPrivacySettings() }
+                    }
+                }
+            }
+        } header: {
+            Text("Reminders in calendar")
+        } footer: {
+            Text("Reads Apple Reminders locally via EventKit. Overdue, scheduled, undated, and completed reminders can be toggled here or from the calendar's options menu.").settingsFooter()
+        }
+        .onAppear {
+            if settings.clock.showRemindersInAgenda { store.activate(requestAccess: false) }
+        }
+
+        if settings.clock.showRemindersInAgenda, store.access == .granted, !store.allLists.isEmpty {
+            let allIDs = Set(store.allLists.map(\.id))
+            let selectedCount = store.allLists.count - settings.clock.hiddenReminderListIDs.intersection(allIDs).count
+            Section {
+                ForEach(store.allLists) { list in
+                    let enabled = !settings.clock.hiddenReminderListIDs.contains(list.id)
+                    Toggle(isOn: Binding(
+                        get: { enabled },
+                        set: { on in
+                            if on { settings.clock.hiddenReminderListIDs.remove(list.id) }
+                            else { settings.clock.hiddenReminderListIDs.insert(list.id) }
+                        }
+                    )) {
+                        HStack(spacing: 8) {
+                            Circle().fill(Color(red: list.red, green: list.green, blue: list.blue)).frame(width: 8, height: 8)
+                            Text(list.title)
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Reminder Lists (\(selectedCount) of \(store.allLists.count))")
+                    Spacer()
+                    Button("Select All") { settings.clock.hiddenReminderListIDs.removeAll() }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .disabled(selectedCount == store.allLists.count)
+                    Button("Deselect All") { settings.clock.hiddenReminderListIDs = allIDs }
                         .buttonStyle(.borderless)
                         .font(.caption)
                         .disabled(selectedCount == 0)

@@ -338,6 +338,33 @@ final class AppSettings {
     var smartAlertToggles: SmartAlertToggles {
         SmartAlertToggles(memoryLeak: smartAlertMemoryLeak, throttling: smartAlertThrottling, slowCharger: smartAlertSlowCharger)
     }
+    /// Notify when an AI agent's token/rate-limit window resets (or shortly before).
+    var notifyTokenReset: Bool {
+        didSet {
+            save(notifyTokenReset, "notifyTokenReset", structural: false)
+            AgentUsageStore.shared.refresh()
+        }
+    }
+    var tokenResetScope: TokenResetScope {
+        didSet { save(tokenResetScope.rawValue, "tokenResetScope", structural: false) }
+    }
+    var tokenResetLeadMinutes: Int {
+        didSet {
+            let valid = [0, 5, 15].contains(tokenResetLeadMinutes) ? tokenResetLeadMinutes : 0
+            if valid != tokenResetLeadMinutes { tokenResetLeadMinutes = valid; return }
+            save(tokenResetLeadMinutes, "tokenResetLeadMinutes", structural: false)
+        }
+    }
+    var tokenResetMinUsage: Int {
+        didSet {
+            let valid = [0, 1, 50, 80, 95].contains(tokenResetMinUsage) ? tokenResetMinUsage : 1
+            if valid != tokenResetMinUsage { tokenResetMinUsage = valid; return }
+            save(tokenResetMinUsage, "tokenResetMinUsage", structural: false)
+        }
+    }
+    var tokenResetConfig: TokenResetWatch.Config {
+        TokenResetWatch.Config(scope: tokenResetScope, leadMinutes: tokenResetLeadMinutes, minUsedPercent: tokenResetMinUsage)
+    }
     var alertRules: [AlertRule] {
         didSet {
             if let data = try? JSONEncoder().encode(alertRules) { defaults.set(data, forKey: "alertRules") }
@@ -415,6 +442,12 @@ final class AppSettings {
         smartAlertMemoryLeak = defaults.bool(forKey: "smartAlertMemoryLeak")
         smartAlertThrottling = defaults.bool(forKey: "smartAlertThrottling")
         smartAlertSlowCharger = defaults.bool(forKey: "smartAlertSlowCharger")
+        notifyTokenReset = defaults.bool(forKey: "notifyTokenReset")
+        tokenResetScope = defaults.string(forKey: "tokenResetScope").flatMap(TokenResetScope.init(rawValue:)) ?? .all
+        let savedResetLead = defaults.object(forKey: "tokenResetLeadMinutes") as? Int
+        tokenResetLeadMinutes = savedResetLead.flatMap { [0, 5, 15].contains($0) ? $0 : nil } ?? 0
+        let savedResetMin = defaults.object(forKey: "tokenResetMinUsage") as? Int
+        tokenResetMinUsage = savedResetMin.flatMap { [0, 1, 50, 80, 95].contains($0) ? $0 : nil } ?? 1
         callGuardEnabled = defaults.object(forKey: "callGuardEnabled") as? Bool ?? true
         checkForUpdates = defaults.object(forKey: "checkForUpdates") as? Bool ?? true
         hotkeysEnabled = defaults.object(forKey: "hotkeysEnabled") as? Bool ?? true

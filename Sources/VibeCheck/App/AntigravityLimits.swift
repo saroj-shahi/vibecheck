@@ -58,9 +58,11 @@ final class AntigravityLiveLimits {
         self.timer = timer
     }
 
-    /// Fetches when the setting and the Agents module are on and the next fetch is due.
+    /// Fetches when the setting and the Agents module (or token reset alerts) are on and the next fetch is due.
     private func tick(now: Date = Date()) {
-        guard isOn, !TickGate.isSuspended, AppSettings.shared.isEnabled(.agents), !fetching else { return }
+        guard isOn, !TickGate.isSuspended,
+              AppSettings.shared.isEnabled(.agents) || AppSettings.shared.notifyTokenReset,
+              !fetching else { return }
         let interval = outcome == .live || outcome == .none ? Self.normalInterval : Self.errorInterval
         guard now.timeIntervalSince(lastAttempt) >= interval else { return }
         fetching = true
@@ -68,6 +70,18 @@ final class AntigravityLiveLimits {
         Task {
             let result = await Task.detached(priority: .utility) { AntigravityLimitsClient.fetch() }.value
             AntigravityLiveLimits.shared.finish(result)
+        }
+    }
+
+    /// Refreshes live limits shortly after a window reset so gauges and menu bar update right away.
+    func refreshAfterReset() {
+        guard isOn, !fetching else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isOn, !self.fetching else { return }
+                self.lastAttempt = .distantPast
+                self.tick()
+            }
         }
     }
 

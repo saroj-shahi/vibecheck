@@ -150,6 +150,7 @@ struct NepaliMonthCalendar: View {
     var eventDots: [Date: [Color]] = [:]
     var highlightedDays: Set<Date> = []
     var onMonthChange: ((Date) -> Void)? = nil
+    var optionsMenu: (() -> AnyView)? = nil
 
     private let calendar = Calendar.current
 
@@ -240,6 +241,9 @@ struct NepaliMonthCalendar: View {
                     onPrevious: { stepYears in viewedMonth = viewedMonth.addingMonths(stepYears ? -12 : -1) },
                     onNext: { stepYears in viewedMonth = viewedMonth.addingMonths(stepYears ? 12 : 1) }
                 )
+                if let optionsMenu {
+                    optionsMenu()
+                }
             }
 
             // 7-column Sun–Sat weekday headers (separate from day grid so ForEach IDs never collide)

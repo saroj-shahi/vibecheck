@@ -16,6 +16,13 @@ struct TodoItem: Identifiable, Equatable, Sendable {
     var completed = false
     var completionDate: Date?
     var created: Date?
+    var listID: String = ""
+    var listTitle: String = ""
+    var red: Double = 1.0
+    var green: Double = 0.58
+    var blue: Double = 0.0
+    var notes: String? = nil
+    var priority: Int = 0
 }
 
 /// A Reminders list (an `EKCalendar` for reminders).
@@ -76,12 +83,18 @@ enum TodoLogic {
 
     /// Builds the plain item from the values read off an `EKReminder`.
     nonisolated static func item(id: String, title: String?, dueComponents: DateComponents?, completed: Bool,
-                                 completionDate: Date?, created: Date?, calendar: Calendar = .current) -> TodoItem {
+                                 completionDate: Date?, created: Date?,
+                                 listID: String = "", listTitle: String = "",
+                                 red: Double = 1.0, green: Double = 0.58, blue: Double = 0.0,
+                                 notes: String? = nil, priority: Int = 0,
+                                 calendar: Calendar = .current) -> TodoItem {
         let due = due(from: dueComponents, calendar: calendar)
         let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return TodoItem(id: id, title: trimmed.isEmpty ? String(localized: "Untitled") : trimmed,
                         due: due?.date, dueHasTime: due?.hasTime ?? false, completed: completed,
-                        completionDate: completed ? completionDate : nil, created: created)
+                        completionDate: completed ? completionDate : nil, created: created,
+                        listID: listID, listTitle: listTitle, red: red, green: green, blue: blue,
+                        notes: notes, priority: priority)
     }
 
     /// Overdue: a timed reminder past its time, or a date-only one from an earlier day.
@@ -143,6 +156,138 @@ enum TodoLogic {
     }
 }
 
+/// Pure calendar-agenda logic for Apple Reminders (day dots, overdue, scheduled, undated, completed).
+enum CalendarReminderLogic {
+    struct AgendaReminders: Equatable, Sendable {
+        var overdue: [TodoItem] = []
+        var byDay: [Date: [TodoItem]] = [:]
+        var undated: [TodoItem] = []
+        var completed: [TodoItem] = []
+
+        var isEmpty: Bool { overdue.isEmpty && byDay.isEmpty && undated.isEmpty && completed.isEmpty }
+    }
+
+    nonisolated static func filterLists(_ items: [TodoItem], hiddenListIDs: Set<String>) -> [TodoItem] {
+        guard !hiddenListIDs.isEmpty else { return items }
+        return items.filter { $0.listID.isEmpty || !hiddenListIDs.contains($0.listID) }
+    }
+
+    /// Distinct list RGB tuples per start-of-day date for open, dated, visible reminders (at most 3 per day).
+    nonisolated static func dotColors(for items: [TodoItem], hiddenListIDs: Set<String>,
+                                      calendar: Calendar = .current) -> [Date: [(Double, Double, Double)]] {
+        var perDay: [Date: [(key: String, rgb: (Double, Double, Double))]] = [:]
+        for item in filterLists(items, hiddenListIDs: hiddenListIDs) {
+            guard !item.completed, let due = item.due else { continue }
+            let day = calendar.startOfDay(for: due)
+            let key = item.listID.isEmpty ? "\(item.red),\(item.green),\(item.blue)" : item.listID
+            var list = perDay[day] ?? []
+            if list.count < 3 && !list.contains(where: { $0.key == key }) {
+                list.append((key, (item.red, item.green, item.blue)))
+                perDay[day] = list
+            }
+        }
+        return perDay.mapValues { $0.map(\.rgb) }
+    }
+
+    /// Combines calendar event dots and reminder dots per day (capped at 3 total, keeping reminder dots visible on busy days).
+    nonisolated static func mergeDotColors(events: [Date: [(Double, Double, Double)]],
+                                           reminders: [Date: [(Double, Double, Double)]]) -> [Date: [(Double, Double, Double)]] {
+        let allDays = Set(events.keys).union(reminders.keys)
+        var merged: [Date: [(Double, Double, Double)]] = [:]
+        for day in allDays {
+            let ev = events[day] ?? []
+            let rem = reminders[day] ?? []
+            if rem.isEmpty {
+                if !ev.isEmpty { merged[day] = Array(ev.prefix(3)) }
+            } else if ev.isEmpty {
+                merged[day] = Array(rem.prefix(3))
+            } else {
+                let keptEvents = Array(ev.prefix(2))
+                let keptReminders = Array(rem.prefix(max(0, 3 - keptEvents.count)))
+                merged[day] = keptEvents + keptReminders
+            }
+        }
+        return merged
+    }
+
+    /// Organizes open and completed reminders for the Calendar agenda over `[startDay, startDay + days)`.
+    nonisolated static func agenda(open: [TodoItem],
+                                   completed: [TodoItem],
+                                   from startDay: Date,
+                                   days: Int,
+                                   selectedSingleDay: Bool,
+                                   hiddenListIDs: Set<String>,
+                                   showOverdue: Bool,
+                                   showUndated: Bool,
+                                   showCompleted: Bool,
+                                   now: Date,
+                                   calendar: Calendar = .current) -> AgendaReminders {
+        let visibleOpen = filterLists(open, hiddenListIDs: hiddenListIDs).filter { !$0.completed }
+        let start = calendar.startOfDay(for: startDay)
+        guard let end = calendar.date(byAdding: .day, value: max(1, days), to: start) else { return AgendaReminders() }
+
+        var result = AgendaReminders()
+
+        if showOverdue && (!selectedSingleDay || calendar.isDate(startDay, inSameDayAs: now)) {
+            result.overdue = visibleOpen
+                .filter { TodoLogic.bucket($0, now: now, calendar: calendar) == .overdue }
+                .sorted { a, b in
+                    let da = a.due ?? .distantPast
+                    let db = b.due ?? .distantPast
+                    if da != db { return da < db }
+                    return a.title.localizedStandardCompare(b.title) == .orderedAscending
+                }
+        }
+        let overdueIDs = Set(result.overdue.map(\.id))
+
+        var grouped: [Date: [TodoItem]] = [:]
+        for item in visibleOpen where !overdueIDs.contains(item.id) {
+            guard let due = item.due, due >= start && due < end else { continue }
+            let day = calendar.startOfDay(for: due)
+            grouped[day, default: []].append(item)
+        }
+        result.byDay = grouped.mapValues { list in
+            list.sorted { a, b in
+                if a.dueHasTime != b.dueHasTime { return !a.dueHasTime }
+                if let da = a.due, let db = b.due, da != db { return da < db }
+                return a.title.localizedStandardCompare(b.title) == .orderedAscending
+            }
+        }
+
+        if showUndated && !selectedSingleDay {
+            result.undated = visibleOpen
+                .filter { $0.due == nil }
+                .sorted { a, b in
+                    if a.created != b.created {
+                        return (a.created ?? .distantPast) > (b.created ?? .distantPast)
+                    }
+                    return a.title.localizedStandardCompare(b.title) == .orderedAscending
+                }
+        }
+
+        if showCompleted {
+            let visibleCompleted = filterLists(completed, hiddenListIDs: hiddenListIDs).filter(\.completed)
+            result.completed = visibleCompleted.filter { item in
+                if let due = item.due {
+                    return due >= start && due < end
+                }
+                if let completionDate = item.completionDate {
+                    return completionDate >= start && completionDate < end
+                }
+                return false
+            }
+            .sorted { a, b in
+                let da = a.completionDate ?? .distantPast
+                let db = b.completionDate ?? .distantPast
+                if da != db { return da > db }
+                return a.title.localizedStandardCompare(b.title) == .orderedAscending
+            }
+        }
+
+        return result
+    }
+}
+
 // MARK: - Store
 
 /// The To-do module's view of Apple Reminders: one list, open tasks and the last week's completed ones.
@@ -155,11 +300,17 @@ final class RemindersStore {
 
     private(set) var access: TodoAccess = .notAsked
     private(set) var lists: [TodoList] = []
+    /// Every Reminders list on this Mac (including read-only / shared), used by Calendar filter settings.
+    private(set) var allLists: [TodoList] = []
     private(set) var defaultListID: String?
     /// Sorted open tasks of the chosen list.
     private(set) var open: [TodoItem] = []
     /// Recently completed tasks, newest first (at most `TodoLogic.completedLimit`).
     private(set) var completed: [TodoItem] = []
+    /// All open reminders across lists for the Calendar agenda & month dots.
+    private(set) var calendarOpen: [TodoItem] = []
+    /// Recently completed reminders across lists for the Calendar agenda.
+    private(set) var calendarCompleted: [TodoItem] = []
     /// The first fetch after access was granted has come back.
     private(set) var loaded = false
     private(set) var errorMessage: String?
@@ -225,58 +376,128 @@ final class RemindersStore {
         guard status == .granted else { access = status; return }
         access = .granted
         let store = eventStore()
-        lists = store.calendars(for: .reminder)
+        let rawLists = store.calendars(for: .reminder)
+        allLists = rawLists
+            .map(Self.list(from:))
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        lists = rawLists
             .filter(\.allowsContentModifications)
             .map(Self.list(from:))
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         defaultListID = store.defaultCalendarForNewReminders()?.calendarIdentifier
-        guard let list = selectedList, let calendar = store.calendar(withIdentifier: list.id) else {
-            open = []; completed = []; loaded = true
-            return
-        }
+        let wantsCalendar = AppSettings.shared.clock.showRemindersInAgenda
         generation += 1
         let current = generation
         let since = Calendar.current.date(byAdding: .day, value: -TodoLogic.completedDays, to: Date())
-        let openPredicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [calendar])
-        let donePredicate = store.predicateForCompletedReminders(withCompletionDateStarting: since, ending: nil, calendars: [calendar])
-        Self.fetch(store, openPredicate) { [weak self] items in
-            Task { @MainActor in
-                guard let self, self.generation == current else { return }
-                self.open = TodoLogic.sortOpen(items, now: Date())
-                self.loaded = true
+
+        if let list = selectedList, let calendar = store.calendar(withIdentifier: list.id) {
+            let openPredicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [calendar])
+            let donePredicate = store.predicateForCompletedReminders(withCompletionDateStarting: since, ending: nil, calendars: [calendar])
+            Self.fetch(store, openPredicate) { [weak self] items in
+                Task { @MainActor in
+                    guard let self, self.generation == current else { return }
+                    self.open = TodoLogic.sortOpen(items, now: Date())
+                    self.loaded = true
+                }
             }
+            Self.fetch(store, donePredicate) { [weak self] items in
+                Task { @MainActor in
+                    guard let self, self.generation == current else { return }
+                    self.completed = TodoLogic.recentCompleted(items)
+                }
+            }
+        } else {
+            open = []; completed = []
+            if !wantsCalendar { loaded = true }
         }
-        Self.fetch(store, donePredicate) { [weak self] items in
-            Task { @MainActor in
-                guard let self, self.generation == current else { return }
-                self.completed = TodoLogic.recentCompleted(items)
+
+        if wantsCalendar {
+            let allOpenPredicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+            let allDonePredicate = store.predicateForCompletedReminders(withCompletionDateStarting: since, ending: nil, calendars: nil)
+            Self.fetch(store, allOpenPredicate) { [weak self] items in
+                Task { @MainActor in
+                    guard let self, self.generation == current else { return }
+                    self.calendarOpen = TodoLogic.sortOpen(items, now: Date())
+                    self.loaded = true
+                }
             }
+            Self.fetch(store, allDonePredicate) { [weak self] items in
+                Task { @MainActor in
+                    guard let self, self.generation == current else { return }
+                    self.calendarCompleted = TodoLogic.recentCompleted(items, limit: 50)
+                }
+            }
+        } else {
+            calendarOpen = []; calendarCompleted = []
         }
     }
 
     // MARK: Editing
 
-    func add(title: String, due: Date? = nil) {
+    func add(title: String, due: Date? = nil, dueHasTime: Bool = false, listID: String? = nil) {
         let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, access == .granted else { return }
         let store = eventStore()
-        guard let list = selectedList, let calendar = store.calendar(withIdentifier: list.id) else {
+        let resolvedList: TodoList? = {
+            if let listID, !listID.isEmpty, let match = lists.first(where: { $0.id == listID }) {
+                return match
+            }
+            return selectedList ?? lists.first
+        }()
+        guard let targetCalendar = resolvedList.flatMap({ store.calendar(withIdentifier: $0.id) })
+                ?? store.defaultCalendarForNewReminders() else {
             errorMessage = String(localized: "Pick a Reminders list in Settings first.")
             return
         }
         let reminder = EKReminder(eventStore: store)
         reminder.title = text
-        reminder.calendar = calendar
+        reminder.calendar = targetCalendar
         if let due {
-            reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day], from: due)
+            let comps: Set<Calendar.Component> = dueHasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+            reminder.dueDateComponents = Calendar.current.dateComponents(comps, from: due)
         }
         do {
             try store.save(reminder, commit: true)
             errorMessage = nil
-            let item = TodoItem(id: reminder.calendarItemIdentifier, title: text, due: due, dueHasTime: false, created: Date())
-            open = TodoLogic.sortOpen(open + [item], now: Date())
+            let info = Self.list(from: targetCalendar)
+            let item = TodoItem(id: reminder.calendarItemIdentifier, title: text, due: due, dueHasTime: dueHasTime,
+                                created: Date(), listID: info.id, listTitle: info.title,
+                                red: info.red, green: info.green, blue: info.blue)
+            let now = Date()
+            if info.id == selectedList?.id {
+                open = TodoLogic.sortOpen(open + [item], now: now)
+            }
+            if AppSettings.shared.clock.showRemindersInAgenda {
+                calendarOpen = TodoLogic.sortOpen(calendarOpen + [item], now: now)
+            }
         } catch {
             errorMessage = String(localized: "Couldn't add that to Reminders.")
+        }
+    }
+
+    func setDue(_ item: TodoItem, due: Date?, hasTime: Bool = false) {
+        guard let reminder = reminder(item.id) else { return reload() }
+        if let due {
+            let comps: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+            reminder.dueDateComponents = Calendar.current.dateComponents(comps, from: due)
+        } else {
+            reminder.dueDateComponents = nil
+        }
+        do {
+            try eventStore().save(reminder, commit: true)
+            errorMessage = nil
+            var changed = item
+            changed.due = due
+            changed.dueHasTime = due != nil && hasTime
+            let now = Date()
+            if open.contains(where: { $0.id == item.id }) {
+                open = TodoLogic.sortOpen(open.map { $0.id == item.id ? changed : $0 }, now: now)
+            }
+            if calendarOpen.contains(where: { $0.id == item.id }) {
+                calendarOpen = TodoLogic.sortOpen(calendarOpen.map { $0.id == item.id ? changed : $0 }, now: now)
+            }
+        } catch {
+            errorMessage = String(localized: "Couldn't update that reminder.")
         }
     }
 
@@ -289,12 +510,26 @@ final class RemindersStore {
             var changed = item
             changed.completed = done
             changed.completionDate = done ? Date() : nil
+            let now = Date()
+            let belongsToSelectedList = item.listID.isEmpty || item.listID == selectedList?.id
             open.removeAll { $0.id == item.id }
             completed.removeAll { $0.id == item.id }
+            calendarOpen.removeAll { $0.id == item.id }
+            calendarCompleted.removeAll { $0.id == item.id }
             if done {
-                completed = TodoLogic.recentCompleted([changed] + completed)
+                if belongsToSelectedList {
+                    completed = TodoLogic.recentCompleted([changed] + completed)
+                }
+                if AppSettings.shared.clock.showRemindersInAgenda {
+                    calendarCompleted = TodoLogic.recentCompleted([changed] + calendarCompleted, limit: 50)
+                }
             } else {
-                open = TodoLogic.sortOpen(open + [changed], now: Date())
+                if belongsToSelectedList {
+                    open = TodoLogic.sortOpen(open + [changed], now: now)
+                }
+                if AppSettings.shared.clock.showRemindersInAgenda {
+                    calendarOpen = TodoLogic.sortOpen(calendarOpen + [changed], now: now)
+                }
             }
         } catch {
             errorMessage = String(localized: "Couldn't update that reminder.")
@@ -308,8 +543,16 @@ final class RemindersStore {
             errorMessage = nil
             open.removeAll { $0.id == item.id }
             completed.removeAll { $0.id == item.id }
+            calendarOpen.removeAll { $0.id == item.id }
+            calendarCompleted.removeAll { $0.id == item.id }
         } catch {
             errorMessage = String(localized: "Couldn't delete that reminder.")
+        }
+    }
+
+    static func openRemindersApp() {
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.reminders") {
+            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 
@@ -339,7 +582,7 @@ final class RemindersStore {
         let store = eventStore()
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, AppSettings.shared.isEnabled(.todo) else { return }
+                guard let self, AppSettings.shared.isEnabled(.todo) || AppSettings.shared.clock.showRemindersInAgenda else { return }
                 self.reload()
             }
         }
@@ -361,8 +604,23 @@ final class RemindersStore {
                                           completion: @escaping @Sendable ([TodoItem]) -> Void) {
         store.fetchReminders(matching: predicate) { reminders in
             let items = (reminders ?? []).map { r in
-                TodoLogic.item(id: r.calendarItemIdentifier, title: r.title, dueComponents: r.dueDateComponents,
-                               completed: r.isCompleted, completionDate: r.completionDate, created: r.creationDate)
+                var red = 1.0, green = 0.58, blue = 0.0
+                if let cg = r.calendar?.cgColor, let color = NSColor(cgColor: cg)?.usingColorSpace(.sRGB) {
+                    red = Double(color.redComponent)
+                    green = Double(color.greenComponent)
+                    blue = Double(color.blueComponent)
+                }
+                return TodoLogic.item(id: r.calendarItemIdentifier,
+                                      title: r.title,
+                                      dueComponents: r.dueDateComponents,
+                                      completed: r.isCompleted,
+                                      completionDate: r.completionDate,
+                                      created: r.creationDate,
+                                      listID: r.calendar?.calendarIdentifier ?? "",
+                                      listTitle: r.calendar?.title ?? "",
+                                      red: red, green: green, blue: blue,
+                                      notes: r.notes,
+                                      priority: r.priority)
             }
             completion(items)
         }

@@ -35,7 +35,7 @@ are added or split. Plans are in [ROADMAP.md](ROADMAP.md); design rules and deci
 | `RingDrop.swift` | `RingDropView` over the ring item's button: file / folder / app drops start keep awake (`.whileChanging` / `.whileRunning`), dilate while hovering |
 | `VibeReplay.swift` | `VibeReplayStore`: 30-day log of mid / cooked episodes (culprit, worst level), `weeklySummary`, strip `segments` |
 | `EnergyLog.swift` | `EnergyLog`: per-app energy today / yesterday from `ri_energy_nj` deltas (libproc scan at most once a minute, grouped by responsible pid), `energy.json` at 0600 saved at most every 5 min and on quit; `leaderboard` for the Battery panel and `status.json` |
-| `Reminders.swift` | To-do module: `RemindersStore` (EventKit, Reminders list chosen in Settings, full access asked only when the module is turned on or its panel opens, refresh on `.EKEventStoreChanged`), `TodoItem`, `TodoLogic` (pure sorting and counts) |
+| `Reminders.swift` | To-do & Calendar reminders: `RemindersStore` (EventKit, single list for To-do + all lists for Calendar agenda, full access asked only when enabled or opened, refresh on `.EKEventStoreChanged`), `TodoItem`, `TodoLogic`, `CalendarReminderLogic` |
 | `BatteryLog.swift` | `BatteryLogStore`: 90-day charge samples (every 15 min or 3% change) and daily health trend |
 | `KeepAwakeMenu.swift` | Native keep-awake menu: the menu bar item's right-click and the deck's cup |
 | `Deck.swift` | `DeckPanel` (borderless non-activating NSPanel), `DeckController` (open/close, frame, keys, outside clicks) |
@@ -53,7 +53,7 @@ are added or split. Plans are in [ROADMAP.md](ROADMAP.md); design rules and deci
 | `SecureInput.swift` | Which app holds Secure Event Input (shortcuts paused) |
 | `DeckCommands.swift` | ⌘K palette: the command list (incl. clipboard rows; "clip" narrows to them), ⌘↩ actions, and how typing filters it |
 | `RecentCommands.swift` | Palette MRU (last 8 command ids, key `recentCommands`) |
-| `AgentWatch.swift` | Agent runs from `AgentUsageStore`: working-now for the keep-awake trigger, long-run "is done" notification |
+| `AgentWatch.swift` | Agent runs from `AgentUsageStore`: working-now for the keep-awake trigger, long-run "is done" notification, and `TokenResetWatch` (limit-reset notifications) |
 | `DownloadsWatcher.swift` | Whether files are arriving in the watched folder (keep-awake "while downloading" trigger) |
 | `BluetoothSnooze.swift` | Bluetooth off while asleep (private IOBluetooth, CoreBluetooth permission) |
 | `UpdateChecker.swift` | `UpdateChecker`: GitHub Releases check (`VCUpdateRepository` in Info.plist), version compare, 24 h throttle, one notification per version; injectable `fetch` |
@@ -98,11 +98,11 @@ accessories via `system_profiler`), `ProcessSampler` (`ps`), `EnergySampler` (pe
 | `MetricChart.swift` | Detail charts (resampling, `SeriesShape`, scrubbing) |
 | `SettingsView.swift` | Settings window: `SettingsSection` (4-group always-expanded sidebar IA with toolbar toggle), interactive Menu Bar & Notch Simulator, aligned 4-column `ModuleRow`, General (with Live Deck Glass Preview & Backup/Reset), About (with Support), unified Shortcuts, flat `AdvancedSection` |
 | `SettingsSearch.swift` | Deep Settings search (`SettingsSearchEntry`, `SettingsSearchIndex`), `SettingsRouter` (last-pane persistence, auto-expand disclosures, spotlight pulse highlight), `ClockSettingsTab`, and passive `PermissionsInspector` / `PermissionsSheet` |
-| `SettingsModules.swift` | One Settings page per module (`ModuleSettings`): on/off, menu bar options, module alerts, shortcut; Claude & Antigravity limits, segmented Date & Time (`Clock & World` / `Calendar & Calls` / `Hourly Chime`), Weather, and To-do sections |
+| `SettingsModules.swift` | One Settings page per module (`ModuleSettings`): on/off, menu bar options, module alerts, shortcut; Claude & Antigravity limits, token reset notifications, segmented Date & Time (`Clock & World` / `Calendar & Calls` / `Hourly Chime` incl. Calendar reminders), Weather, and To-do sections |
 | `SettingsAlerts.swift` | Alerts page (threshold rules, smart & agent-finished alerts, meeting reminder link), single-line `AlertRuleRow`, high-contrast `TokenMenu` & keyboard-accessible `NumberToken` with live sensor calibration readout, toggleable `NotificationPreview`, `FlowLayout` |
 | `ClipboardSettings.swift` | Settings → Clipboard: history on/off, length, keep across restarts, ignored apps, snippets, the "Paste from Other Apps" warning |
 | `KeepAwakeViews.swift` | Deck cup (click → `KeepAwakeMenu`, hold → `AwakeDial`), Keep Awake settings pane |
-| `QuickTogglesView.swift`, `NotificationHistoryView.swift`, `VibeRing.swift`, `ClockPanel.swift`, `NepaliCalendarView.swift`, `NextEventMenuBarLabel.swift`, `MeetingAlertView.swift`, `WeatherPanel.swift`, `Charts.swift` | as named |
+| `QuickTogglesView.swift`, `NotificationHistoryView.swift`, `VibeRing.swift`, `ClockPanel.swift`, `NepaliCalendarView.swift`, `NextEventMenuBarLabel.swift`, `MeetingAlertView.swift`, `WeatherPanel.swift`, `Charts.swift` | Clock panel (month grid, calendar options menu, events & reminders agenda, inline quick-add, world clocks, Time Travel), Nepali BS calendar, and remaining single-purpose views |
 
 ## Widgets (separate targets)
 
