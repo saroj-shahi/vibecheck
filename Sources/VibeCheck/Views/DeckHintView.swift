@@ -3,7 +3,7 @@ import SwiftUI
 /// One dismissible line on the deck home, shown once per app version (stored by CFBundleShortVersionString).
 enum DeckHint {
     static let seenKey = "deckHintSeenVersion"
-    static var text: String { String(localized: "New in 1.15: uniform menu bar icon sizing, Custom spacing between items in Settings › Menu Bar, and per-item element spacing on each module's settings page.") }
+    static var text: String { String(localized: "New in 1.16: Apple Reminders with day dots, inline quick-add and an options menu right in the calendar, plus configurable notifications when AI agent token limits reset.") }
 
     static var currentVersion: String? {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
