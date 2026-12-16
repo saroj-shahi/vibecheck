@@ -127,6 +127,37 @@ struct TodoTests {
         #expect(TodoLogic.dueText(item("a", due: date(2026, 11, 24)), now: now, calendar: cal) == "Tomorrow")
     }
 
+    @Test func normalizesTitleAndNotesAndPriorityMarks() {
+        #expect(TodoLogic.normalizedTitle("  Buy milk \n") == "Buy milk")
+        #expect(TodoLogic.normalizedTitle("   \n\t ") == nil)
+        #expect(TodoLogic.normalizedNotes("  Call before 5pm  \n") == "Call before 5pm")
+        #expect(TodoLogic.normalizedNotes("   \n ") == nil)
+        #expect(TodoLogic.normalizedNotes(nil) == nil)
+
+        #expect(TodoLogic.priorityMarks(0) == nil)
+        #expect(TodoLogic.priorityMarks(1) == "!!!")
+        #expect(TodoLogic.priorityMarks(4) == "!!!")
+        #expect(TodoLogic.priorityMarks(5) == "!!")
+        #expect(TodoLogic.priorityMarks(6) == "!")
+        #expect(TodoLogic.priorityMarks(9) == "!")
+        #expect(TodoLogic.priorityMarks(10) == nil)
+    }
+
+    @Test func priorityMappingAndDueCombination() {
+        #expect(TodoPriority.from(rawPriority: 0) == .none)
+        #expect(TodoPriority.from(rawPriority: 1) == .high)
+        #expect(TodoPriority.from(rawPriority: 4) == .high)
+        #expect(TodoPriority.from(rawPriority: 5) == .medium)
+        #expect(TodoPriority.from(rawPriority: 6) == .low)
+        #expect(TodoPriority.from(rawPriority: 9) == .low)
+        #expect(TodoPriority.from(rawPriority: 12) == .none)
+
+        let day = date(2026, 11, 25, 16, 45)
+        let time = date(2026, 11, 23, 9, 30)
+        #expect(TodoLogic.combineDue(day: day, time: time, hasTime: false, calendar: cal) == date(2026, 11, 25, 0, 0))
+        #expect(TodoLogic.combineDue(day: day, time: time, hasTime: true, calendar: cal) == date(2026, 11, 25, 9, 30))
+    }
+
     // MARK: Wiring
 
     @Test func moduleIsAnOffByDefaultExtra() {

@@ -91,7 +91,7 @@ accessories via `system_profiler`), `ProcessSampler` (`ps`), `EnergySampler` (pe
 | `VibeStrip.swift` | `VibeStripView`: 24H / 7D / 30D vibe timeline from the episode log + weekly sentence (top of the CPU panel), day buckets split at midnight |
 | `DeckSummaryCard.swift` | Full-width deck card: uptime, top app now, energy leader today, tightest agent limit (pure selection logic + view) |
 | `EnergyLeaderboard.swift` | "Energy used today" top 5 apps with Today / Yesterday (Battery panel) |
-| `TodoPanel.swift` | To-do panel: list switcher, Add task field (Return adds), open tasks, Completed section, access states |
+| `TodoPanel.swift` | To-do panel: list switcher, multi-line task composer with expandable details (notes, due date/time, priority), checkbox-only completion with undo banner, inline expand/edit/reschedule/copy/delete, collapsible Completed section, access states |
 | `BatteryHistoryCharts.swift` | `BatteryHistorySection`: multi-day charge chart and health trend (Battery panel) |
 | `RecoveryAndDrain.swift` | `RecoveryCheck` (cooked/mid to vibing, never on launch), `PulseCheckShape`, `CulpritDrain` (post-quit outline drain) |
 | `DeckHintView.swift` | One dismissible what's-new line on the deck home after an update |

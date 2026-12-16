@@ -62,6 +62,43 @@ enum TodoDue: Int, Comparable, Sendable {
     static func < (a: TodoDue, b: TodoDue) -> Bool { a.rawValue < b.rawValue }
 }
 
+/// EventKit reminder priority buckets (`1...4` high, `5` medium, `6...9` low, `0` none).
+enum TodoPriority: Int, CaseIterable, Identifiable, Sendable {
+    case none = 0
+    case low = 9
+    case medium = 5
+    case high = 1
+
+    var id: Int { rawValue }
+
+    nonisolated static func from(rawPriority: Int) -> TodoPriority {
+        switch rawPriority {
+        case 1...4: .high
+        case 5: .medium
+        case 6...9: .low
+        default: .none
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .none: String(localized: "None")
+        case .low: String(localized: "Low")
+        case .medium: String(localized: "Medium")
+        case .high: String(localized: "High")
+        }
+    }
+
+    var marks: String? {
+        switch self {
+        case .none: nil
+        case .low: "!"
+        case .medium: "!!"
+        case .high: "!!!"
+        }
+    }
+}
+
 // MARK: - Pure logic (tested)
 
 enum TodoLogic {
@@ -153,6 +190,34 @@ enum TodoLogic {
             return String(localized: "Tomorrow") + time
         }
         return due.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + time
+    }
+
+    /// Trims whitespace/newlines and returns `nil` when a task title is blank.
+    nonisolated static func normalizedTitle(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Trims whitespace/newlines and returns `nil` when notes are nil or blank.
+    nonisolated static func normalizedNotes(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Maps EventKit reminder priority (`1...4` high, `5` medium, `6...9` low) to exclamation marks.
+    nonisolated static func priorityMarks(_ priority: Int) -> String? {
+        TodoPriority.from(rawPriority: priority).marks
+    }
+
+    /// Combines a calendar day and optional time-of-day into a due `Date`.
+    nonisolated static func combineDue(day: Date, time: Date, hasTime: Bool, calendar: Calendar = .current) -> Date {
+        guard hasTime else { return calendar.startOfDay(for: day) }
+        var dayParts = calendar.dateComponents([.year, .month, .day], from: day)
+        let timeParts = calendar.dateComponents([.hour, .minute], from: time)
+        dayParts.hour = timeParts.hour
+        dayParts.minute = timeParts.minute
+        return calendar.date(from: dayParts) ?? day
     }
 }
 
@@ -434,7 +499,8 @@ final class RemindersStore {
 
     // MARK: Editing
 
-    func add(title: String, due: Date? = nil, dueHasTime: Bool = false, listID: String? = nil) {
+    func add(title: String, due: Date? = nil, dueHasTime: Bool = false, listID: String? = nil,
+             notes: String? = nil, priority: Int = 0) {
         let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, access == .granted else { return }
         let store = eventStore()
@@ -449,8 +515,11 @@ final class RemindersStore {
             errorMessage = String(localized: "Pick a Reminders list in Settings first.")
             return
         }
+        let cleanNotes = TodoLogic.normalizedNotes(notes)
         let reminder = EKReminder(eventStore: store)
         reminder.title = text
+        reminder.notes = cleanNotes
+        reminder.priority = priority
         reminder.calendar = targetCalendar
         if let due {
             let comps: Set<Calendar.Component> = dueHasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
@@ -462,7 +531,8 @@ final class RemindersStore {
             let info = Self.list(from: targetCalendar)
             let item = TodoItem(id: reminder.calendarItemIdentifier, title: text, due: due, dueHasTime: dueHasTime,
                                 created: Date(), listID: info.id, listTitle: info.title,
-                                red: info.red, green: info.green, blue: info.blue)
+                                red: info.red, green: info.green, blue: info.blue,
+                                notes: cleanNotes, priority: priority)
             let now = Date()
             if info.id == selectedList?.id {
                 open = TodoLogic.sortOpen(open + [item], now: now)
@@ -495,6 +565,46 @@ final class RemindersStore {
             }
             if calendarOpen.contains(where: { $0.id == item.id }) {
                 calendarOpen = TodoLogic.sortOpen(calendarOpen.map { $0.id == item.id ? changed : $0 }, now: now)
+            }
+        } catch {
+            errorMessage = String(localized: "Couldn't update that reminder.")
+        }
+    }
+
+    func update(_ item: TodoItem, title: String, notes: String?, due: Date?, dueHasTime: Bool, priority: Int) {
+        guard let cleanTitle = TodoLogic.normalizedTitle(title) else { return }
+        guard let reminder = reminder(item.id) else { return reload() }
+        let cleanNotes = TodoLogic.normalizedNotes(notes)
+        reminder.title = cleanTitle
+        reminder.notes = cleanNotes
+        reminder.priority = priority
+        if let due {
+            let comps: Set<Calendar.Component> = dueHasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+            reminder.dueDateComponents = Calendar.current.dateComponents(comps, from: due)
+        } else {
+            reminder.dueDateComponents = nil
+        }
+        do {
+            try eventStore().save(reminder, commit: true)
+            errorMessage = nil
+            var changed = item
+            changed.title = cleanTitle
+            changed.notes = cleanNotes
+            changed.due = due
+            changed.dueHasTime = due != nil && dueHasTime
+            changed.priority = priority
+            let now = Date()
+            if open.contains(where: { $0.id == item.id }) {
+                open = TodoLogic.sortOpen(open.map { $0.id == item.id ? changed : $0 }, now: now)
+            }
+            if completed.contains(where: { $0.id == item.id }) {
+                completed = completed.map { $0.id == item.id ? changed : $0 }
+            }
+            if calendarOpen.contains(where: { $0.id == item.id }) {
+                calendarOpen = TodoLogic.sortOpen(calendarOpen.map { $0.id == item.id ? changed : $0 }, now: now)
+            }
+            if calendarCompleted.contains(where: { $0.id == item.id }) {
+                calendarCompleted = calendarCompleted.map { $0.id == item.id ? changed : $0 }
             }
         } catch {
             errorMessage = String(localized: "Couldn't update that reminder.")
