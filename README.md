@@ -75,8 +75,78 @@ Your fan starts screaming. The battery drops faster than it should. Everything f
 
 ---
 
+## All features at a glance
+
+Everything shipped in VibeCheck, grouped so you can scan it in seconds:
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong><a href="#the-vibe-ring">1. Menu Bar &amp; Vibe Ring</a></strong>
+      <ul>
+        <li><strong>Vibing / Mid / Cooked ring:</strong> monochrome until needed, two-sample hysteresis, recovery checkmark sweep</li>
+        <li><strong>Culprit badge:</strong> surfaces the busy module (<code>CPU 96%</code>, <code>Memory</code>) only when warranted</li>
+        <li><strong>Flexible layout:</strong> Ring only, Combined (notch-aware), or separate 16×16 items with Custom &amp; per-module spacing</li>
+        <li><strong>Quick ring actions:</strong> <code>⌥</code>-click to toggle keep awake, or drop files, folders &amp; apps onto the ring</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <strong><a href="#the-deck">2. The Deck &amp; ⌘K Palette</a></strong>
+      <ul>
+        <li><strong>Non-activating glass cockpit:</strong> plain-English verdict, loudest culprit &amp; opt-in macOS 26 <em>Explain my Mac</em></li>
+        <li><strong>Quick controls &amp; summary:</strong> Mic mute, Bluetooth safeguard, Share Vibe Card, volume/brightness sliders &amp; 2×2 summary card</li>
+        <li><strong><code>⌘K</code> type-to-act palette:</strong> open modules, jump to any Setting, run inline <em>Date &amp; Time Calculator</em> or quit top CPU apps</li>
+        <li><strong>Built-in utilities:</strong> Clipboard History &amp; Pinned Snippets (<code>clip</code>), Keyboard Cleaning Mode &amp; Find My Cursor</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong><a href="#modules">3. System &amp; Energy Monitors</a></strong>
+      <ul>
+        <li><strong>CPU &amp; GPU:</strong> P/E core splits, load, thermals, folded top apps &amp; 24H/7D/30D <em>Vibe Replay</em>; Apple Silicon GPU power</li>
+        <li><strong>Memory &amp; Network:</strong> interactive pressure bar, swap, hourly growth, per-app traffic, listening ports &amp; Dev Server stopper</li>
+        <li><strong>Disk &amp; Sensors:</strong> I/O charts, volumes, USB devices, SoC/SSD/battery temps, fan RPM &amp; system/adapter wattage</li>
+        <li><strong>Battery &amp; Energy:</strong> 90-day charge/health history, daily <em>Energy Leaderboard</em>, Overnight Sleep Drain &amp; Bluetooth accessories</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <strong><a href="#ai-agents">4. AI Agents &amp; Vibe Hooks</a></strong>
+      <ul>
+        <li><strong>100% local log parsing:</strong> Claude Code, Codex, GitHub Copilot CLI, OpenCode &amp; Antigravity</li>
+        <li><strong>Usage &amp; pace forecasts:</strong> 24H/7D token bars, active sessions, busiest models/projects &amp; run-out time predictions</li>
+        <li><strong>Agent Watch &amp; alerts:</strong> auto keep-awake while working, done notifications, multi-account Claude profiles &amp; token-reset alerts</li>
+        <li><strong>Zero-polling Vibe Hooks:</strong> drop JSON files in <code>~/.config/vibecheck/hooks/</code> to show live status pills &amp; ring pulses</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong><a href="#date--time--nepali-calendar-bs">5. Calendar, To-do &amp; Weather</a></strong>
+      <ul>
+        <li><strong>Unified AD &amp; Nepali BS calendar:</strong> BS 2000–2099, Nepal holidays, Devanagari/English script &amp; inline BS ⇄ AD converter</li>
+        <li><strong>Apple Calendar &amp; Calls:</strong> cross-list Reminders with day dots, 20+ video call join links, Next Event item &amp; meeting alerts</li>
+        <li><strong>World clocks &amp; chime:</strong> Time Travel slider, UTC offsets, hourly chime &amp; Open-Meteo Weather (no Location permission)</li>
+        <li><strong>Apple Reminders To-do:</strong> multi-line composer/editor, notes, due date/time &amp; priority, checkbox-only completion with 4s undo</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <strong><a href="#keep-awake">6. Keep Awake, Alerts &amp; Integrations</a></strong>
+      <ul>
+        <li><strong>Native IOKit Keep Awake:</strong> 350 ms hold dial (<code>15m</code>/<code>1h</code>/<code>4h</code>/<code>∞</code>), focus timers, 8 auto-triggers &amp; macOS 26 Control Center toggle</li>
+        <li><strong>Plain-English alerts &amp; Call Guard:</strong> sentence rules with live gauges, smart alerts &amp; call-aware quiet mode + Focus Filter</li>
+        <li><strong>Widgets, Card &amp; Shortcuts:</strong> WidgetKit widgets, 1200×630 Vibe Card PNG export &amp; 10 Siri/Shortcuts App Intents</li>
+        <li><strong>CLI, Raycast &amp; Settings:</strong> bundled <code>vibecheck</code> CLI, ready-to-use Raycast extension, live previews &amp; Permissions inspector</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Contents
 
+- [All features at a glance](#all-features-at-a-glance)
 - [Install](#install)
 - [Getting started](#getting-started)
 - [Features](#features)
@@ -182,10 +252,10 @@ Turn any module on or off in Settings (fresh installs start with **CPU, Memory, 
 | **Disk** | read/write rates | I/O graph, every local volume with free space, connected USB devices |
 | **Sensors** | hottest temperature | SoC, SSD and battery temperatures, fan RPM, system & adapter wattage |
 | **Battery** | icon + % | state, time left, live power & charger wattage, health, cycle count, 90-day charge & max-capacity history, **energy used today / yesterday by app** (with AI CLI logos), Bluetooth accessory batteries |
-| **Agents** | agent logo + tokens or limits | tokens today, hoverable 24h/7d bars, active sessions, live pace & run-out forecast, busiest projects & models |
+| **Agents** | agent logo + tokens or limits | tokens today, hoverable 24h/7d bars, active sessions, live pace & run-out forecast, configurable token-reset notifications, busiest projects & models |
 | **Weather** | condition + temperature | current, next 12 hours, 7-day forecast ([Open-Meteo](https://open-meteo.com/); city search, no Location access) |
-| **Date & Time** | time, mini calendar, or BS date | unified BS/AD month grid with faded adjacent days, optional **Nepali Calendar (Bikram Sambat)** with Nepal holidays & BS ⇄ AD converter, world clocks with day/night and UTC offset, opt-in Apple Calendar events, video call join links, meeting alerts, and hourly chime |
-| **To-do** | checkmark + open count | synced with your chosen Apple Reminders list (add, complete, delete, due dates, Completed section); asks for Reminders access only when enabled |
+| **Date & Time** | time, mini calendar, or BS date | unified BS/AD month grid with faded adjacent days, optional **Nepali Calendar (Bikram Sambat)** with Nepal holidays & BS ⇄ AD converter, world clocks with Time Travel, opt-in Apple Calendar events & cross-list Reminders (day dots, quick-add, options menu), video call join links, meeting alerts, and hourly chime |
+| **To-do** | checkmark + open count | synced with your chosen Apple Reminders list (multi-line composer & inline editor, notes, due date/time, priority, checkbox-only completion with 4s undo, collapsible Completed section); asks for Reminders access only when enabled |
 
 ### Date & Time & Nepali Calendar (BS)
 
@@ -282,7 +352,17 @@ vibecheck culprits --top 5  # by memory; --by cpu while the deck is open
 
 `status --json` also includes agent limit forecasts (`limits[].runsOutAt`) and today's top energy consumers (`energyToday`).
 
-**Raycast extension:** Ready to use in [`integrations/raycast`](integrations/raycast) (**Mac Vibe**, **Vibe in Menu Bar**, and **Culprits**), powered by `vibecheck status --json`. Load locally with `npm install && npm run dev` in that folder.
+**Raycast extension:** Ready to use in [`integrations/raycast`](integrations/raycast) (**Mac Vibe**, **Vibe in Menu Bar**, and **Culprits**), powered by `vibecheck status --json`.
+
+1. Make sure **VibeCheck** is installed in `/Applications` (or `~/Applications`) and has been opened at least once so `status.json` exists.
+2. Ensure **Node.js 22+** and **Raycast** (signed in to an account so local extensions can be imported) are installed.
+3. Install dependencies and start Raycast's local extension loader:
+   ```bash
+   cd integrations/raycast
+   npm install
+   npm run dev
+   ```
+   Once Raycast confirms the extension is imported, you can stop `npm run dev` (`Ctrl+C`)—the commands stay registered in Raycast (or run `npm run build` and use Raycast's **Import Extension** command). See [`integrations/raycast/README.md`](integrations/raycast/README.md) for full details, Apple Shortcuts integration, Script Command setup, and troubleshooting.
 
 > If you also installed Homebrew's unrelated `vibecheck` formula, the two binaries share a name; uninstall the formula or call `/Applications/VibeCheck.app/Contents/Helpers/vibecheck`.
 
