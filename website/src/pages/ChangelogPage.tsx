@@ -19,7 +19,7 @@ import { CopyPill } from '../components/ui/CopyPill';
 import { GlassSurface } from '../components/ui/GlassSurface';
 import { VibeMark } from '../components/ui/VibeMark';
 import {
-  APPLE_SPRING,
+  EASE_ENTER,
   HERO_CONTAINER_VARIANTS,
   HERO_ITEM_VARIANTS,
   VIEWPORT_ONCE,
@@ -246,7 +246,7 @@ export function ChangelogPage({
 
           <motion.h1
             variants={HERO_ITEM_VARIANTS}
-            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-bold headline-tight leading-[1.06] text-[var(--text-primary)]"
+            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
           >
             Changelog
           </motion.h1>
@@ -386,7 +386,7 @@ export function ChangelogPage({
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={APPLE_SPRING}
+              transition={EASE_ENTER}
               className="relative md:pl-10"
             >
               {/* Timeline Rail Accent */}
@@ -424,7 +424,7 @@ export function ChangelogPage({
                 </div>
 
                 <div className="mt-5">
-                  <h2 className="text-2xl sm:text-[26px] font-bold headline-tight text-[var(--text-primary)]">
+                  <h2 className="text-2xl sm:text-[26px] font-medium headline-tight text-[var(--text-primary)]">
                     VibeCheck v{siteData.meta.version}
                   </h2>
                   <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
@@ -531,7 +531,7 @@ export function ChangelogPage({
               <div className="mx-auto w-12 h-12 rounded-2xl border border-[var(--hairline)] bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--text-tertiary)]">
                 <History className="w-5 h-5" aria-hidden="true" />
               </div>
-              <h2 className="mt-4 text-xl font-bold headline-tight text-[var(--text-primary)]">
+              <h2 className="mt-4 text-xl font-medium headline-tight text-[var(--text-primary)]">
                 No matching releases
               </h2>
               <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-md mx-auto">
@@ -576,7 +576,7 @@ export function ChangelogPage({
                     initial={{ opacity: 0, y: 14 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={VIEWPORT_ONCE}
-                    transition={APPLE_SPRING}
+                    transition={EASE_ENTER}
                     className="relative md:pl-12 scroll-mt-24"
                   >
                     {/* Timeline Node */}
@@ -656,7 +656,7 @@ export function ChangelogPage({
                           </div>
                         </div>
 
-                        <h2 className="mt-3.5 text-xl sm:text-2xl font-bold headline-tight text-[var(--text-primary)]">
+                        <h2 className="mt-3.5 text-xl sm:text-2xl font-medium headline-tight text-[var(--text-primary)]">
                           {rel.name || rel.tagName}
                         </h2>
                       </header>

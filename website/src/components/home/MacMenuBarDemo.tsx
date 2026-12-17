@@ -10,12 +10,12 @@ import {
   MicOff,
   Power,
   ShieldCheck,
-  Sparkles,
+  MousePointerClick,
   Wifi,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { APPLE_SPRING, SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_ENTER, EASE_QUICK } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
 import { VibeMark } from '../ui/VibeMark';
 
@@ -322,7 +322,7 @@ function MenuBarVibeRing({
         animate={{
           strokeDasharray: `${activeArc} ${circumference}`,
         }}
-        transition={APPLE_SPRING}
+        transition={EASE_ENTER}
       />
       {/* Center knob dot / recovery checkmark sweep */}
       <AnimatePresence mode="wait" initial={false}>
@@ -349,7 +349,7 @@ function MenuBarVibeRing({
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.6 }}
-            transition={SNAPPY_SPRING}
+            transition={EASE_QUICK}
           />
         )}
       </AnimatePresence>
@@ -480,7 +480,7 @@ export function MacMenuBarDemo() {
                 {selected ? (
                   <motion.span
                     layoutId="hero-vibe-state-pill"
-                    transition={SNAPPY_SPRING}
+                    transition={EASE_QUICK}
                     className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-sm"
                   />
                 ) : null}
@@ -496,7 +496,7 @@ export function MacMenuBarDemo() {
         </div>
 
         <p className="text-xs text-[var(--text-tertiary)] flex items-center gap-1.5 select-none">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+          <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
             {popoverOpen
               ? 'Click the menu bar ring to tuck the deck away'
@@ -508,28 +508,17 @@ export function MacMenuBarDemo() {
       {/* Atmospheric macOS Wallpaper-Glass Stage */}
       <div
         className={[
-          'relative rounded-[28px] overflow-hidden border transition-colors duration-300',
+          'relative rounded-[20px] overflow-hidden border transition-colors duration-300',
           isDark
             ? 'border-white/[0.12] shadow-[0_36px_96px_-28px_rgba(0,0,0,0.85)]'
             : 'border-[#141833]/[0.10] shadow-[0_30px_80px_-28px_rgba(20,24,51,0.18)]',
         ].join(' ')}
         style={{
           background: isDark
-            ? 'radial-gradient(90% 80% at 15% 15%, rgba(54, 182, 242, 0.20) 0%, rgba(13, 16, 27, 0) 58%), radial-gradient(80% 75% at 85% 22%, rgba(61, 224, 181, 0.17) 0%, rgba(13, 16, 27, 0) 56%), radial-gradient(75% 75% at 52% 96%, rgba(139, 108, 255, 0.18) 0%, rgba(7, 8, 13, 0) 64%), linear-gradient(165deg, #0D1224 0%, #090C18 52%, #0C1020 100%)'
-            : 'radial-gradient(90% 80% at 14% 14%, rgba(54, 182, 242, 0.24) 0%, rgba(245, 246, 250, 0) 56%), radial-gradient(82% 76% at 88% 18%, rgba(61, 224, 181, 0.22) 0%, rgba(245, 246, 250, 0) 54%), radial-gradient(70% 70% at 50% 95%, rgba(139, 108, 255, 0.16) 0%, rgba(245, 246, 250, 0) 62%), linear-gradient(165deg, #E8EEF9 0%, #F1F4FB 52%, #E5ECF7 100%)',
+            ? 'linear-gradient(180deg, #131826 0%, #0C0F18 100%)'
+            : 'linear-gradient(180deg, #EEF2F8 0%, #E2E7F0 100%)',
         }}
       >
-        {/* Subtle wallpaper luminance sheen */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: isDark
-              ? 'radial-gradient(60% 40% at 72% 45%, rgba(61, 224, 181, 0.09) 0%, transparent 70%)'
-              : 'radial-gradient(60% 40% at 72% 45%, rgba(255, 255, 255, 0.65) 0%, transparent 70%)',
-          }}
-        />
-
         {/* Hyper-Realistic macOS Menu Bar Strip */}
         <div
           className={[
@@ -589,7 +578,7 @@ export function MacMenuBarDemo() {
                   initial={{ opacity: 0, scale: 0.7 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.7 }}
-                  transition={SNAPPY_SPRING}
+                  transition={EASE_QUICK}
                   title="Keep Awake active"
                   className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--accent-primary)]/18 text-[var(--accent-primary)]"
                 >
@@ -606,7 +595,7 @@ export function MacMenuBarDemo() {
                   initial={{ opacity: 0, scale: 0.7 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.7 }}
-                  transition={SNAPPY_SPRING}
+                  transition={EASE_QUICK}
                   title="Microphone muted"
                   className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--accent-cooked)]/15 text-[var(--accent-cooked)]"
                 >
@@ -648,7 +637,7 @@ export function MacMenuBarDemo() {
                       initial={{ opacity: 0, scale: 0.85, x: -4 }}
                       animate={{ opacity: 1, scale: 1, x: 0 }}
                       exit={{ opacity: 0, scale: 0.85, x: -4 }}
-                      transition={SNAPPY_SPRING}
+                      transition={EASE_QUICK}
                       className="text-[11px] font-semibold tracking-[-0.01em] tabular-nums leading-none"
                       style={{
                         color:
@@ -668,7 +657,7 @@ export function MacMenuBarDemo() {
                     initial={{ opacity: 0, y: 4, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                    transition={SNAPPY_SPRING}
+                    transition={EASE_QUICK}
                     role="tooltip"
                     className="pointer-events-none absolute right-0 top-9 z-30 w-max max-w-[260px] px-3 py-1.5 rounded-xl text-[11.5px] font-medium text-[var(--text-primary)] liquid-glass liquid-glass--popover"
                   >
@@ -723,7 +712,7 @@ export function MacMenuBarDemo() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-2xl font-semibold headline-tight text-[var(--text-primary)] leading-tight text-balance">
+              <h3 className="mt-4 text-2xl font-medium headline-tight text-[var(--text-primary)] leading-tight text-balance">
                 {vibeState === 'vibing'
                   ? 'Calm on the surface. Precise one click deeper.'
                   : vibeState === 'mid'
@@ -743,8 +732,8 @@ export function MacMenuBarDemo() {
             {/* Subtle Desktop Widget Peek */}
             <GlassSurface variant="card" className="p-4 max-w-[290px]">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                  Menu Bar State
+                <span className="text-xs text-[var(--text-tertiary)]">
+                  Menu bar state
                 </span>
                 <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
                   {vibeState === 'vibing' ? '310° · Mono' : vibeState === 'mid' ? '208° · Amber' : '112° · Coral'}
@@ -782,7 +771,7 @@ export function MacMenuBarDemo() {
                   initial={{ opacity: 0, y: -10, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                  transition={APPLE_SPRING}
+                  transition={EASE_ENTER}
                   style={{ transformOrigin: 'top right' }}
                   className="relative"
                 >
@@ -905,7 +894,7 @@ export function MacMenuBarDemo() {
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.9 }}
-                            transition={SNAPPY_SPRING}
+                            transition={EASE_QUICK}
                             className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer active:scale-[0.96] transition-opacity hover:opacity-95"
                             style={{
                               backgroundColor:
@@ -962,7 +951,7 @@ export function MacMenuBarDemo() {
                             {active ? (
                               <motion.span
                                 layoutId="deck-module-tab-pill"
-                                transition={SNAPPY_SPRING}
+                                transition={EASE_QUICK}
                                 className={[
                                   'absolute inset-0 -z-10 rounded-xl border border-[var(--hairline)]',
                                   isDark ? 'bg-white/[0.10]' : 'bg-white/90 shadow-xs',
@@ -992,7 +981,7 @@ export function MacMenuBarDemo() {
                         <div className="flex items-end justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-baseline gap-2">
-                              <span className="text-[28px] font-bold headline-tight tabular-nums leading-none text-[var(--text-primary)]">
+                              <span className="text-[28px] font-medium headline-tight tabular-nums leading-none text-[var(--text-primary)]">
                                 {currentModule.headline}
                               </span>
                               <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
@@ -1015,7 +1004,7 @@ export function MacMenuBarDemo() {
                                 initial={{ scaleY: 0.25 }}
                                 animate={{ scaleY: Math.max(0.14, val / 100) }}
                                 transition={{
-                                  ...APPLE_SPRING,
+                                  ...EASE_ENTER,
                                   delay: idx * 0.015,
                                 }}
                                 style={{
@@ -1077,7 +1066,7 @@ export function MacMenuBarDemo() {
                                 <motion.div
                                   initial={{ scaleX: 0 }}
                                   animate={{ scaleX: row.ratio }}
-                                  transition={APPLE_SPRING}
+                                  transition={EASE_ENTER}
                                   style={{
                                     transformOrigin: 'left',
                                     backgroundColor: toneColorVar(row.tone),
@@ -1104,7 +1093,7 @@ export function MacMenuBarDemo() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  transition={APPLE_SPRING}
+                  transition={EASE_ENTER}
                   className="pt-20 pb-12 flex flex-col items-center text-center"
                 >
                   <button

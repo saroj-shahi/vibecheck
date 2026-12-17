@@ -30,7 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { APPLE_SPRING, SNAPPY_SPRING, VIEWPORT_ONCE } from '../../lib/motion';
+import { EASE_ENTER, EASE_QUICK, VIEWPORT_ONCE } from '../../lib/motion';
 import type { ModuleItem, SiteData } from '../../types/site';
 import { GlassSurface } from '../ui/GlassSurface';
 
@@ -164,8 +164,8 @@ function CommandPaletteCard() {
             <Command className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <span>The Deck &amp; Command Palette</span>
           </div>
-          <h3 className="headline-tight text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
-            Type to act without losing focus.
+          <h3 className="headline-tight text-xl sm:text-2xl font-medium text-[var(--text-primary)]">
+            Type to act without losing focus
           </h3>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             A non-activating glass cockpit under your menu bar. Press{' '}
@@ -188,7 +188,7 @@ function CommandPaletteCard() {
                 scale: keysPressed ? 0.93 : 1,
                 y: keysPressed ? 1.5 : 0,
               }}
-              transition={SNAPPY_SPRING}
+              transition={EASE_QUICK}
               className="inline-flex items-center justify-center min-w-[36px] h-9 px-2.5 rounded-xl text-sm font-semibold text-[var(--text-primary)] bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_3px_0_rgba(0,0,0,0.18)] group-hover:border-[var(--accent-primary)]/50 transition-colors"
             >
               {keyChar}
@@ -307,7 +307,7 @@ function CommandPaletteCard() {
               initial={{ opacity: 0, y: 6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.98 }}
-              transition={SNAPPY_SPRING}
+              transition={EASE_QUICK}
               className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 bg-[var(--glass-bg-popover)] border border-[var(--accent-primary)]/40 shadow-sm"
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -383,7 +383,7 @@ function MacSwitch({
       <motion.span
         initial={false}
         animate={{ x: checked ? 20 : 0 }}
-        transition={SNAPPY_SPRING}
+        transition={EASE_QUICK}
         className="block w-5 h-5 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
       />
     </button>
@@ -414,8 +414,8 @@ function KeepAwakeCard() {
           <Coffee className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>IOKit Keep Awake &amp; Call Guard</span>
         </div>
-        <h3 className="headline-tight text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
-          Stays awake when it matters. Quiet on calls.
+        <h3 className="headline-tight text-xl sm:text-2xl font-medium text-[var(--text-primary)]">
+          Stays awake when it matters, quiet on calls
         </h3>
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
           Native IOKit power assertions with a 350 ms hold dial—plus automatic alert muting when
@@ -513,7 +513,7 @@ function KeepAwakeCard() {
                   {isSelected ? (
                     <motion.span
                       layoutId="bento-hold-dial-pill"
-                      transition={SNAPPY_SPRING}
+                      transition={EASE_QUICK}
                       className="absolute inset-0 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--accent-primary)]/45 shadow-sm"
                     />
                   ) : null}
@@ -654,8 +654,8 @@ function AgentsTelemetryCard() {
             <Bot className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <span>Local AI Agents</span>
           </div>
-          <h3 className="headline-tight text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
-            Five local CLIs. Zero cloud.
+          <h3 className="headline-tight text-xl sm:text-2xl font-medium text-[var(--text-primary)]">
+            Five local CLIs, zero cloud
           </h3>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             Reads local session logs for pace bars, run-out forecasts, and automatic keep-awake
@@ -668,7 +668,7 @@ function AgentsTelemetryCard() {
       <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--hairline)] p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] uppercase tracking-wider font-medium text-[var(--text-tertiary)]">
+            <div className="text-xs text-[var(--text-tertiary)]">
               Local log total
             </div>
             <div className="text-base font-semibold text-[var(--text-primary)] tabular-nums">
@@ -700,7 +700,7 @@ function AgentsTelemetryCard() {
                   {active ? (
                     <motion.span
                       layoutId="bento-agents-window-pill"
-                      transition={SNAPPY_SPRING}
+                      transition={EASE_QUICK}
                       className="absolute inset-0 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)]"
                     />
                   ) : null}
@@ -741,10 +741,12 @@ function AgentsTelemetryCard() {
                   <motion.div
                     initial={false}
                     animate={{ scaleX: pct }}
-                    transition={APPLE_SPRING}
+                    transition={EASE_ENTER}
                     style={{
                       transformOrigin: 'left center',
-                      backgroundColor: agent.accent,
+                      backgroundColor: isHovered
+                        ? 'var(--accent-primary)'
+                        : 'color-mix(in srgb, var(--text-tertiary) 55%, transparent)',
                     }}
                     className="h-full w-full rounded-full"
                   />
@@ -783,7 +785,7 @@ function SmartAlertsCard() {
         label: 'Mint · Sensitive',
         color: '#3DE0B5',
         badgeClass: 'bg-[#3DE0B5]/15 dark:text-[#3DE0B5] text-[#096A52] border-[#3DE0B5]/35',
-        gradient: 'linear-gradient(90deg, #3DE0B5 0%, #36B6F2 100%)',
+        gradient: 'linear-gradient(90deg, #3DE0B5 0%, #3DE0B5 100%)',
       };
     }
     if (threshold <= 85) {
@@ -817,8 +819,8 @@ function SmartAlertsCard() {
           <Bell className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Plain-English Smart Alerts</span>
         </div>
-        <h3 className="headline-tight text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
-          Alert rules written as sentences.
+        <h3 className="headline-tight text-xl sm:text-2xl font-medium text-[var(--text-primary)]">
+          Alert rules written as sentences
         </h3>
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
           Drag thresholds with live sensor gauges—plus built-in smart alerts for memory leaks,
@@ -882,7 +884,7 @@ function SmartAlertsCard() {
               <motion.div
                 initial={false}
                 animate={{ scaleX: Math.max(0.02, sliderFraction) }}
-                transition={SNAPPY_SPRING}
+                transition={EASE_QUICK}
                 style={{
                   transformOrigin: 'left center',
                   background: severity.gradient,
@@ -1031,11 +1033,10 @@ function ModulesShowcaseCard({ modules }: { modules: ModuleItem[] }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>{safeModules.length} Native Modules + Unified AD / Nepali BS Calendar</span>
+            <span>{safeModules.length} native modules, plus a unified AD and Nepali BS calendar</span>
           </div>
-          <h3 className="headline-tight text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
-            Every monitor shares one calm rhythm.
+          <h3 className="headline-tight text-2xl sm:text-3xl font-medium text-[var(--text-primary)]">
+            Every monitor shares one calm rhythm
           </h3>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             Turn any module on or off in Settings. Big number first, live scrubbable chart next,
@@ -1093,7 +1094,7 @@ function ModulesShowcaseCard({ modules }: { modules: ModuleItem[] }) {
               {isSelected ? (
                 <motion.span
                   layoutId="bento-module-active-pill"
-                  transition={SNAPPY_SPRING}
+                  transition={EASE_QUICK}
                   className="absolute inset-0 rounded-xl bg-[var(--glass-bg-hover)] border border-[var(--accent-primary)]/45 shadow-sm"
                 />
               ) : null}
@@ -1127,7 +1128,7 @@ function ModulesShowcaseCard({ modules }: { modules: ModuleItem[] }) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={APPLE_SPRING}
+            transition={EASE_ENTER}
             className="lg:col-span-5 space-y-4"
           >
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--surface-code)] border border-[var(--hairline)] text-[var(--text-secondary)]">
@@ -1139,12 +1140,12 @@ function ModulesShowcaseCard({ modules }: { modules: ModuleItem[] }) {
               <span>{activeMod.shortTag}</span>
             </div>
 
-            <h4 className="headline-tight text-2xl font-bold text-[var(--text-primary)]">
+            <h4 className="headline-tight text-2xl font-medium text-[var(--text-primary)]">
               {activeMod.name}
             </h4>
 
             <div className="rounded-xl p-3.5 bg-[var(--surface-code)] border border-[var(--hairline)] space-y-1">
-              <div className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-tertiary)]">
+              <div className="text-xs text-[var(--text-tertiary)]">
                 In your menu bar
               </div>
               <div className="text-sm font-medium text-[var(--text-primary)]">
@@ -1176,22 +1177,13 @@ function ModulesShowcaseCard({ modules }: { modules: ModuleItem[] }) {
         {/* Right: Authentic VibeCheck Screenshot in Liquid Glass Frame */}
         <div className="lg:col-span-7">
           <div className="relative rounded-2xl bg-[var(--bg-subtle)] border border-[var(--hairline)] p-4 sm:p-6 overflow-hidden min-h-[260px] sm:min-h-[340px] flex items-center justify-center">
-            {/* Subtle radial highlight behind popover screenshot */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-45"
-              style={{
-                background: `radial-gradient(65% 65% at 50% 45%, ${activeMod.accent}26 0%, transparent 72%)`,
-              }}
-            />
-
             <AnimatePresence mode="wait" initial={false}>
               <motion.figure
                 key={`${activeMod.id}-${activeMod.image}`}
                 initial={{ opacity: 0, y: 10, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.985 }}
-                transition={APPLE_SPRING}
+                transition={EASE_ENTER}
                 className="relative z-10 m-0 flex flex-col items-center gap-3 w-full"
               >
                 <img
@@ -1228,21 +1220,14 @@ export function BentoGrid({ siteData }: BentoGridProps) {
         initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={VIEWPORT_ONCE}
-        transition={APPLE_SPRING}
+        transition={EASE_ENTER}
         className="max-w-2xl mb-10 sm:mb-12 space-y-3"
       >
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-[var(--glass-bg-pill)] border border-[var(--hairline)] text-[var(--text-secondary)]">
-          <span
-            className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]"
-            aria-hidden="true"
-          />
-          <span>Interactive Capabilities</span>
-        </div>
         <h2
           id="bento-features-heading"
-          className="headline-tight text-3xl sm:text-4xl font-bold text-[var(--text-primary)] [text-wrap:balance]"
+          className="headline-tight text-3xl sm:text-4xl font-medium text-[var(--text-primary)] [text-wrap:balance]"
         >
-          Calm on the surface. Precise underneath.
+          Calm on the surface, precise underneath
         </h2>
         <p className="text-base text-[var(--text-secondary)] leading-relaxed [text-wrap:pretty]">
           Every control below works like the macOS app. Try the{' '}

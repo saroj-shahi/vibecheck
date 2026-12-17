@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_QUICK } from '../../lib/motion';
 
 export interface CodeBlockProps {
   code: string;
@@ -89,7 +89,7 @@ export function CodeBlock({
                 initial={{ opacity: 0, scale: 0.7 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.7 }}
-                transition={SNAPPY_SPRING}
+                transition={EASE_QUICK}
                 className="inline-flex items-center gap-1 text-[var(--accent-primary)]"
               >
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
@@ -101,7 +101,7 @@ export function CodeBlock({
                 initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.85 }}
-                transition={SNAPPY_SPRING}
+                transition={EASE_QUICK}
                 className="inline-flex items-center gap-1"
               >
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />

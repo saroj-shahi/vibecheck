@@ -1,7 +1,6 @@
 import { MotionConfig } from 'framer-motion';
 import type { ReactNode } from 'react';
 import type { SiteData } from '../../types/site';
-import { AmbientBackdrop } from './AmbientBackdrop';
 import { Footer } from './Footer';
 import { Navbar, type AppRoute } from './Navbar';
 
@@ -25,7 +24,6 @@ export function PageShell({
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh flex flex-col">
-        <AmbientBackdrop />
         <Navbar
           activeRoute={activeRoute}
           onNavigate={onNavigate}

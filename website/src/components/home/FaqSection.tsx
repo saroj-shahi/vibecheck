@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, ChevronDown, HelpCircle } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import { APPLE_SPRING, VIEWPORT_ONCE } from '../../lib/motion';
+import { EASE_ENTER, VIEWPORT_ONCE } from '../../lib/motion';
 import type { FaqItem } from '../../types/site';
 import { CopyPill } from '../ui/CopyPill';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -124,18 +124,14 @@ export function FaqSection({ faqs, repo }: FaqSectionProps) {
         initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={VIEWPORT_ONCE}
-        transition={APPLE_SPRING}
+        transition={EASE_ENTER}
         className="text-center max-w-xl mx-auto mb-10 sm:mb-12 space-y-3"
       >
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--glass-bg-pill)] border border-[var(--hairline)] text-[var(--text-secondary)]">
-          <HelpCircle className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Frequently Asked</span>
-        </div>
         <h2
           id="faq-heading"
-          className="headline-tight text-3xl sm:text-4xl font-bold text-[var(--text-primary)] [text-wrap:balance]"
+          className="headline-tight text-3xl sm:text-4xl font-medium text-[var(--text-primary)] [text-wrap:balance]"
         >
-          Straight answers.
+          Straight answers
         </h2>
         <p className="text-sm sm:text-base text-[var(--text-secondary)] [text-wrap:pretty]">
           Auto-synced from VibeCheck&rsquo;s README. Still curious?{' '}
@@ -173,7 +169,7 @@ export function FaqSection({ faqs, repo }: FaqSectionProps) {
                   </span>
                   <motion.span
                     animate={{ rotate: isOpen ? 180 : 0 }}
-                    transition={APPLE_SPRING}
+                    transition={EASE_ENTER}
                     className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--surface-code)] border border-[var(--hairline)] text-[var(--text-secondary)] shrink-0"
                     aria-hidden="true"
                   >
@@ -191,7 +187,7 @@ export function FaqSection({ faqs, repo }: FaqSectionProps) {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={APPLE_SPRING}
+                    transition={EASE_ENTER}
                     className="overflow-hidden"
                   >
                     <div className="px-5 pb-5 sm:px-7 sm:pb-6 pt-0.5">

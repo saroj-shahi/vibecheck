@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Download, Github, Moon, Scale, Sun, Users } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_QUICK } from '../../lib/motion';
 import type { SiteData } from '../../types/site';
 import { CopyPill } from '../ui/CopyPill';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -37,27 +37,27 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
         >
           <div className="mx-auto max-w-2xl flex flex-col items-center gap-5">
             <VibeMark state="brand" size={40} />
-            <h2 className="headline-tight text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-              Check your Mac&rsquo;s vibe in one click.
+            <h2 className="headline-tight text-2xl sm:text-3xl font-medium text-[var(--text-primary)]">
+              Check your Mac&rsquo;s vibe in one click
             </h2>
             <p className="text-sm sm:text-[15px] text-[var(--text-secondary)] max-w-lg leading-relaxed">
-              Native SwiftUI &amp; AppKit. Under 15 MB of memory. Free, local-first, and open source
-              under GPL-3.0 for macOS {meta.minMacOS}+.
+              Native SwiftUI and AppKit. Under 15 MB of memory. Free, local-first and open source
+              under GPL-3.0, for macOS {meta.minMacOS} or later.
             </p>
 
             <div className="mt-1 flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
               <button
                 type="button"
                 onClick={onOpenInstall}
-                className="btn-primary-mint inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer w-full sm:w-auto"
+                className="btn-primary-mint inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full text-sm font-medium cursor-pointer w-full sm:w-auto"
               >
-                <Download className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
+                <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Download for macOS</span>
               </button>
 
               <CopyPill
                 command={HOMEBREW_CMD}
-                className="w-full sm:w-auto sm:max-w-[390px]"
+                className="h-11 w-full sm:w-auto sm:max-w-[392px]"
               />
             </div>
           </div>
@@ -75,7 +75,7 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
               <span>VibeCheck</span>
             </a>
             <span className="tabular-nums text-[var(--text-tertiary)]">
-              v{meta.version} · macOS {meta.minMacOS}+
+              v{meta.version} for macOS {meta.minMacOS}+
             </span>
           </div>
 
@@ -129,7 +129,7 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
                 {theme === 'dark' ? (
                   <motion.span
                     layoutId="footer-theme-pill"
-                    transition={SNAPPY_SPRING}
+                    transition={EASE_QUICK}
                     className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)]"
                   />
                 ) : null}
@@ -152,7 +152,7 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
                 {theme === 'light' ? (
                   <motion.span
                     layoutId="footer-theme-pill"
-                    transition={SNAPPY_SPRING}
+                    transition={EASE_QUICK}
                     className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)]"
                   />
                 ) : null}

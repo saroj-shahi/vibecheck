@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Code2, Cpu, Laptop, Scale, ShieldCheck } from 'lucide-react';
-import { APPLE_SPRING, VIEWPORT_ONCE } from '../../lib/motion';
+import { EASE_ENTER, VIEWPORT_ONCE } from '../../lib/motion';
 import type { SiteData } from '../../types/site';
 import { GlassSurface } from '../ui/GlassSurface';
 
@@ -22,28 +22,28 @@ export function TrustStrip({ siteData }: TrustStripProps) {
     {
       id: 'privacy',
       value: '100%',
-      label: 'Local & Private',
-      detail: 'Zero cloud, zero telemetry',
+      label: 'Local and private',
+      detail: 'No cloud, no telemetry',
       icon: ShieldCheck,
     },
     {
       id: 'license',
       value: 'GPL-3.0',
-      label: 'Open Source',
-      detail: 'Free & auditable forever',
+      label: 'Open source',
+      detail: 'Free and auditable',
       icon: Scale,
     },
     {
       id: 'native',
       value: 'Native',
       label: 'SwiftUI + AppKit',
-      detail: 'Zero Electron overhead',
+      detail: 'No Electron',
       icon: Code2,
     },
     {
       id: 'macos',
       value: `macOS ${minMacOS}+`,
-      label: 'Apple Silicon & Intel',
+      label: 'Apple Silicon and Intel',
       detail: 'Universal binary',
       icon: Laptop,
     },
@@ -58,7 +58,7 @@ export function TrustStrip({ siteData }: TrustStripProps) {
         initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={VIEWPORT_ONCE}
-        transition={APPLE_SPRING}
+        transition={EASE_ENTER}
       >
         <GlassSurface variant="panel" className="overflow-hidden">
           <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 lg:divide-x divide-[var(--hairline)]">
@@ -67,16 +67,16 @@ export function TrustStrip({ siteData }: TrustStripProps) {
               return (
                 <div
                   key={metric.id}
-                  className="px-5 py-6 sm:px-6 sm:py-7 flex flex-col justify-between gap-2.5"
+                  className="px-5 py-6 sm:px-6 flex flex-col justify-between gap-3"
                 >
-                  <div className="inline-flex items-center gap-2 text-[var(--accent-primary)]">
+                  <div className="inline-flex items-center gap-2 text-[var(--text-tertiary)]">
                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <dt className="text-xs font-medium text-[var(--text-secondary)]">
                       {metric.label}
                     </dt>
                   </div>
-                  <dd className="m-0 space-y-0.5">
-                    <div className="headline-tight text-2xl sm:text-[26px] font-bold text-[var(--text-primary)] tabular-nums">
+                  <dd className="m-0 space-y-1">
+                    <div className="headline-tight text-2xl sm:text-[26px] font-medium text-[var(--text-primary)] tabular-nums">
                       {metric.value}
                     </div>
                     <p className="text-xs text-[var(--text-tertiary)] leading-snug">

@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { APPLE_SPRING, VIEWPORT_ONCE } from '../../lib/motion';
+import { EASE_ENTER, VIEWPORT_ONCE } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
 import { CodeBlock } from './CodeBlock';
 import { InlineMarkdown } from './InlineMarkdown';
@@ -63,7 +63,7 @@ export function ChapterCard({
       initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={VIEWPORT_ONCE}
-      transition={APPLE_SPRING}
+      transition={EASE_ENTER}
       className="scroll-mt-24"
     >
       <GlassSurface variant="card" className="p-5 sm:p-7 md:p-8">
@@ -107,7 +107,7 @@ export function ChapterCard({
             </div>
           </div>
 
-          <h2 className="mt-3.5 text-2xl sm:text-[26px] font-bold headline-tight text-[var(--text-primary)] leading-tight">
+          <h2 className="mt-3.5 text-2xl sm:text-[26px] font-medium headline-tight text-[var(--text-primary)] leading-tight">
             {chapter.title}
           </h2>
 

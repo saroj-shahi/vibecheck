@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { APPLE_SPRING } from '../../lib/motion';
+import { EASE_ENTER } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
 import type { GuideShot } from './types';
 
@@ -53,7 +53,7 @@ export function ShotLightbox({ shot, onClose }: ShotLightboxProps) {
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={APPLE_SPRING}
+            transition={EASE_ENTER}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-4xl"
           >

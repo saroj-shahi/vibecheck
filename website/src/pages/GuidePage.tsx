@@ -23,10 +23,10 @@ import { CopyPill } from '../components/ui/CopyPill';
 import { GlassSurface } from '../components/ui/GlassSurface';
 import { VibeMark } from '../components/ui/VibeMark';
 import {
-  APPLE_SPRING,
+  EASE_ENTER,
   HERO_CONTAINER_VARIANTS,
   HERO_ITEM_VARIANTS,
-  SNAPPY_SPRING,
+  EASE_QUICK,
   VIEWPORT_ONCE,
 } from '../lib/motion';
 import type { SiteData } from '../types/site';
@@ -235,9 +235,9 @@ export function GuidePage({ siteData }: GuidePageProps) {
 
           <motion.h1
             variants={HERO_ITEM_VARIANTS}
-            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-bold headline-tight leading-[1.06] text-[var(--text-primary)]"
+            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
           >
-            The VibeCheck <span className="brand-gradient-text">Guide</span>
+            The VibeCheck guide
           </motion.h1>
 
           <motion.p
@@ -375,7 +375,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                     {isSelected ? (
                       <motion.span
                         layoutId="guide-category-pill"
-                        transition={SNAPPY_SPRING}
+                        transition={EASE_QUICK}
                         className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-sm"
                       />
                     ) : null}
@@ -571,7 +571,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                 <div className="mx-auto w-12 h-12 rounded-2xl border border-[var(--hairline)] bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--text-tertiary)]">
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-xl font-bold headline-tight text-[var(--text-primary)]">
+                <h2 className="mt-4 text-xl font-medium headline-tight text-[var(--text-primary)]">
                   No matching chapters found
                 </h2>
                 <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-md mx-auto">
@@ -632,7 +632,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
               initial={{ opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={VIEWPORT_ONCE}
-              transition={APPLE_SPRING}
+              transition={EASE_ENTER}
               className="scroll-mt-24"
             >
               <GlassSurface variant="card" className="p-5 sm:p-7 md:p-8">
@@ -648,7 +648,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                     </div>
                     <h2
                       id="shortcuts-heading"
-                      className="mt-3 text-2xl sm:text-[26px] font-bold headline-tight text-[var(--text-primary)]"
+                      className="mt-3 text-2xl sm:text-[26px] font-medium headline-tight text-[var(--text-primary)]"
                     >
                       Keyboard Shortcuts Reference
                     </h2>

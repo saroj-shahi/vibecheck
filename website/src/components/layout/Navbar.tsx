@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Download, Star } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import { SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_QUICK } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
 import { VibeMark } from '../ui/VibeMark';
 
@@ -58,8 +58,8 @@ export function Navbar({
             aria-label="VibeCheck home"
           >
             <VibeMark state="brand" size={24} />
-            <span className="hidden sm:inline font-[var(--font-display)] text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              Vibe<span className="brand-gradient-text">Check</span>
+            <span className="hidden sm:inline font-[var(--font-display)] text-base font-semibold text-[var(--text-primary)]">
+              VibeCheck
             </span>
           </a>
 
@@ -77,7 +77,7 @@ export function Navbar({
                   onClick={(e) => handleLinkClick(e, item.href)}
                   aria-current={isActive ? 'page' : undefined}
                   className={[
-                    'relative px-2 sm:px-3.5 py-1.5 rounded-full text-[11.5px] sm:text-[13.5px] font-medium whitespace-nowrap transition-colors',
+                    'relative px-2 sm:px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors',
                     isActive
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -86,7 +86,7 @@ export function Navbar({
                   {isActive ? (
                     <motion.span
                       layoutId="nav-active-pill"
-                      transition={SNAPPY_SPRING}
+                      transition={EASE_QUICK}
                       className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)]"
                     />
                   ) : null}
@@ -109,16 +109,16 @@ export function Navbar({
               }
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--hairline)] transition-colors tabular-nums"
             >
-              <Star className="w-3.5 h-3.5 text-[var(--accent-mid)]" aria-hidden="true" />
+              <Star className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{starsCount !== null ? formatStars(starsCount) : 'Star'}</span>
             </a>
 
             <button
               type="button"
               onClick={onOpenInstall}
-              className="btn-primary-mint inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11.5px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer"
+              className="btn-primary-mint inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-4 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 stroke-[2.25] shrink-0" aria-hidden="true" />
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Download for macOS</span>
               <span className="sm:hidden">Download</span>
             </button>

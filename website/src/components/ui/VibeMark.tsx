@@ -20,13 +20,12 @@ export function VibeMark({
   'aria-hidden': ariaHidden = true,
 }: VibeMarkProps) {
   const uid = useId().replace(/:/g, '');
-  const gradId = `vibe-ring-${uid}`;
   const maskId = `vibe-notch-${uid}`;
 
   const ringStroke = monochrome
     ? 'currentColor'
     : state === 'brand'
-      ? `url(#${gradId})`
+      ? 'var(--accent-primary)'
       : state === 'vibing'
         ? '#3DE0B5'
         : state === 'mid'
@@ -45,11 +44,6 @@ export function VibeMark({
       aria-hidden={ariaHidden}
     >
       <defs>
-        <linearGradient id={gradId} x1="0.1" y1="0.15" x2="0.9" y2="0.9">
-          <stop offset="0" stopColor="#3DE0B5" />
-          <stop offset="0.5" stopColor="#36B6F2" />
-          <stop offset="1" stopColor="#8B6CFF" />
-        </linearGradient>
         <mask id={maskId} maskUnits="userSpaceOnUse" x="196" y="196" width="632" height="632">
           <rect x="196" y="196" width="632" height="632" fill="#FFFFFF" />
           <path

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { APPLE_SPRING, SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_ENTER, EASE_QUICK } from '../../lib/motion';
 import type { SiteData } from '../../types/site';
 import { CopyPill } from '../ui/CopyPill';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -157,7 +157,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
             initial={{ opacity: 0, scale: 0.94, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={APPLE_SPRING}
+            transition={EASE_ENTER}
             className="relative z-10 w-full max-w-xl"
           >
             <GlassSurface variant="popover" className="p-5 sm:p-6">
@@ -169,7 +169,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2
                         id={titleId}
-                        className="text-lg sm:text-xl font-bold headline-tight text-[var(--text-primary)]"
+                        className="text-lg sm:text-xl font-medium headline-tight text-[var(--text-primary)]"
                       >
                         Install VibeCheck
                       </h2>
@@ -223,7 +223,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
                       {selected ? (
                         <motion.span
                           layoutId="install-modal-tab-pill"
-                          transition={SNAPPY_SPRING}
+                          transition={EASE_QUICK}
                           className="absolute inset-0 -z-10 rounded-xl bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-xs"
                         />
                       ) : null}

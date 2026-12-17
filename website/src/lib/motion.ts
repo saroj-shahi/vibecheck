@@ -1,17 +1,20 @@
 import type { Transition, Variants } from 'framer-motion';
 
-export const APPLE_SPRING = {
-  type: 'spring' as const,
-  stiffness: 260,
-  damping: 28,
-  mass: 0.9,
+/** One easing curve for the whole site. */
+export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
+/** Entrances and layout changes. */
+export const EASE_ENTER: Transition = {
+  type: 'tween',
+  duration: 0.4,
+  ease: EASE_OUT,
 };
 
-export const SNAPPY_SPRING = {
-  type: 'spring' as const,
-  stiffness: 420,
-  damping: 32,
-  mass: 0.72,
+/** Hover, press, toggles and sliding selection pills. */
+export const EASE_QUICK: Transition = {
+  type: 'tween',
+  duration: 0.18,
+  ease: EASE_OUT,
 };
 
 export const HERO_CONTAINER_VARIANTS: Variants = {
@@ -19,24 +22,15 @@ export const HERO_CONTAINER_VARIANTS: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.08,
+      staggerChildren: 0.05,
       delayChildren: 0.04,
     },
   },
 };
 
 export const HERO_ITEM_VARIANTS: Variants = {
-  hidden: {
-    opacity: 0,
-    y: 12,
-    filter: 'blur(8px)',
-  },
-  visible: {
-    opacity: 1,
-    y: 0,
-    filter: 'blur(0px)',
-    transition: APPLE_SPRING as Transition,
-  },
+  hidden: { opacity: 0, y: 8 },
+  visible: { opacity: 1, y: 0, transition: EASE_ENTER },
 };
 
 export const VIEWPORT_ONCE = {

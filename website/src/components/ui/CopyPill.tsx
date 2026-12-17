@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SNAPPY_SPRING } from '../../lib/motion';
+import { EASE_QUICK } from '../../lib/motion';
 
 export interface CopyPillProps {
   command: string;
@@ -68,7 +68,7 @@ export function CopyPill({ command, label, className = '', compact = false }: Co
         .filter(Boolean)
         .join(' ')}
     >
-      <span className="inline-flex items-center gap-1.5 text-[var(--accent-primary)] shrink-0">
+      <span className="inline-flex items-center gap-1.5 text-[var(--text-tertiary)] shrink-0">
         <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
         {label ? <span className="font-sans font-medium text-[var(--text-secondary)]">{label}</span> : null}
       </span>
@@ -85,7 +85,7 @@ export function CopyPill({ command, label, className = '', compact = false }: Co
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.6 }}
-              transition={SNAPPY_SPRING}
+              transition={EASE_QUICK}
               className="inline-flex items-center gap-1 text-[var(--accent-primary)] font-sans text-xs font-medium"
             >
               <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
@@ -97,7 +97,7 @@ export function CopyPill({ command, label, className = '', compact = false }: Co
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
-              transition={SNAPPY_SPRING}
+              transition={EASE_QUICK}
               className="inline-flex items-center"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
