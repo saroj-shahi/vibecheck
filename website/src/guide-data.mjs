@@ -13,7 +13,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'core',
     kicker: 'Chapter 01 · Setup',
     badge: '01',
-    color: '#3DE0B5',
+    badgeTone: 'mint',
     title: 'Install & First Launch',
     summary:
       'Install VibeCheck via Terminal without Gatekeeper quarantine, inspect your first ring state, and customize startup and privacy defaults.',
@@ -24,7 +24,7 @@ export const GUIDE_CHAPTERS = [
       {
         title: 'Install via Homebrew or the SHA-256 script',
         detail:
-          'Terminal downloads are not quarantined by macOS, so VibeCheck launches immediately on macOS 14 Sonoma or later. Homebrew also links the `vibecheck` CLI onto your `PATH`.',
+          'Terminal downloads are not quarantined by macOS, so VibeCheck launches immediately on macOS 14 Sonoma or later. First-time Homebrew users tap and trust `saroj-shahi/tap` once, or install directly after tapping; Homebrew also links the `vibecheck` CLI onto your `PATH`.',
         codeLabel: 'Homebrew Cask (Recommended)',
         code: 'brew tap saroj-shahi/tap\nbrew trust --cask saroj-shahi/tap/vibecheck\nbrew install --cask saroj-shahi/tap/vibecheck',
       },
@@ -83,7 +83,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'core',
     kicker: 'Chapter 02 · Menu Bar',
     badge: '◎',
-    color: '#36B6F2',
+    badgeTone: 'sky',
     title: 'The Vibe Ring & Menu Bar',
     summary:
       'Stay monochrome while calm, surface exact culprit badges only when sustained load warrants attention, and pack items cleanly around the MacBook notch.',
@@ -160,7 +160,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'core',
     kicker: 'Chapter 03 · Cockpit',
     badge: '⊞',
-    color: '#8B6CFF',
+    badgeTone: 'violet',
     title: 'The Deck, Quick Controls & Glass Appearance',
     summary:
       'A 372 pt non-activating Liquid Glass cockpit anchored under your menu bar that delivers instant answers and hardware controls without stealing focus.',
@@ -227,7 +227,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'core',
     kicker: 'Chapter 04 · Actions & Clipboard',
     badge: '⌘K',
-    color: '#8B6CFF',
+    badgeTone: 'violet',
     title: '⌘K Command Palette, Clipboard & Utilities',
     summary:
       'Open the Deck and immediately start typing—jump to individual Settings controls, compute dates inline, search clipboard history, clean your keyboard, or quit top CPU culprits.',
@@ -293,7 +293,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'monitors',
     kicker: 'Chapter 05 · Compute Monitors',
     badge: 'CPU',
-    color: '#36B6F2',
+    badgeTone: 'sky',
     title: 'CPU, GPU & 30-Day Vibe Replay',
     summary:
       'Inspect Performance vs Efficiency core splits, Apple Silicon GPU wattage, folded helper processes, and interactive 24H / 7D / 30D Vibe Replay timelines.',
@@ -355,7 +355,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'monitors',
     kicker: 'Chapter 06 · Memory, Net & I/O',
     badge: 'MEM',
-    color: '#36B6F2',
+    badgeTone: 'sky',
     title: 'Memory, Network & Disk Monitors',
     summary:
       'Catch hourly RAM growth leaks early, monitor per-app bandwidth, stop forgotten localhost dev servers on listening ports, and inspect local volumes and USB trees.',
@@ -417,7 +417,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'monitors',
     kicker: 'Chapter 07 · Thermals & Energy',
     badge: 'BAT',
-    color: '#3DE0B5',
+    badgeTone: 'mint',
     title: 'Sensors, Battery & Energy Leaderboard',
     summary:
       'Track SoC/SSD/battery thermals, fan RPM, adapter wattage, 90-day battery wear, Overnight Sleep Drain, and which apps or AI CLIs drained your charge today.',
@@ -479,7 +479,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'agents',
     kicker: 'Chapter 08 · Local AI Telemetry',
     badge: 'AI',
-    color: '#8B6CFF',
+    badgeTone: 'violet',
     title: 'AI Agents & Zero-Polling Vibe Hooks',
     summary:
       'Count tokens, monitor 5-hour/weekly plan quotas, forecast exact run-out times from local CLI logs, and pulse the Vibe Ring from external scripts via Vibe Hooks.',
@@ -553,7 +553,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'extras',
     kicker: 'Chapter 09 · Calendar, To-do & Weather',
     badge: 'BS',
-    color: '#36B6F2',
+    badgeTone: 'sky',
     title: 'Date & Time, Nepali Calendar (BS), To-do & Weather',
     summary:
       'Unified AD & offline-first Nepali Bikram Sambat (BS 2000–2099) calendar, world clocks with Time Travel, Apple Calendar + Reminders, video call links, hourly chime, and Open-Meteo weather.',
@@ -645,7 +645,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'automation',
     kicker: 'Chapter 10 · Power Assertion',
     badge: '☕',
-    color: '#3DE0B5',
+    badgeTone: 'mint',
     title: 'Keep Awake (Native IOKit)',
     summary:
       'Prevent idle sleep reliably—visible in `pmset -g assertions`—via the 350 ms radial hold dial, focus timers, app watchers, or 8 automatic hardware/work triggers.',
@@ -711,7 +711,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'automation',
     kicker: 'Chapter 11 · Notifications',
     badge: '!',
-    color: '#FF5A5F',
+    badgeTone: 'red',
     title: 'Plain-English Alerts & Call Guard',
     summary:
       'Build readable threshold sentences with live `Now X` gauges, catch memory leaks or thermal throttling automatically, and hold noisy alerts during calls or Focus.',
@@ -777,7 +777,7 @@ export const GUIDE_CHAPTERS = [
     cat: 'automation',
     kicker: 'Chapter 12 · CLI, Widgets & Raycast',
     badge: '>_',
-    color: '#3DE0B5',
+    badgeTone: 'mint',
     title: 'Widgets, Vibe Card, CLI, Raycast & Siri',
     summary:
       'Script against `vibecheck status --json`, add full-color or tinted Desktop Widgets, share privacy-safe 1200×630 Vibe Cards, import the Raycast extension, and run 10 App Intents.',

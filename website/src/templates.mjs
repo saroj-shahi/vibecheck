@@ -24,20 +24,30 @@ export function formatReleaseDate(isoDate) {
   });
 }
 
-function renderInlineMarkdown(raw) {
+function slugify(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function renderInlineMarkdown(raw, repo = 'saroj-shahi/vibecheck') {
   const escaped = escapeHtml(raw);
   return escaped
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (_, label, url) => {
       return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
     })
     .replace(/\[([^\]]+)\]\((#[a-zA-Z0-9-]+)\)/g, (_, label, hash) => {
-      return `<a href="${hash === '#privacy' ? '#install' : hash}">${label}</a>`;
+      if (hash === '#privacy') {
+        return `<a href="https://github.com/${escapeHtml(repo)}/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      }
+      return `<a href="${hash}">${label}</a>`;
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>');
 }
 
-export function renderReleaseBodyHtml(markdown) {
+export function renderReleaseBodyHtml(markdown, { headingOffset = 0, repo = 'saroj-shahi/vibecheck' } = {}) {
   const text = String(markdown ?? '').trim();
   if (!text) {
     return '<p>Release notes are published on GitHub Releases.</p>';
@@ -84,8 +94,8 @@ export function renderReleaseBodyHtml(markdown) {
     const headingMatch = /^(#{2,4})\s+(.+)$/.exec(trimmed);
     if (headingMatch) {
       closeList();
-      const level = Math.min(4, Math.max(2, headingMatch[1].length));
-      out.push(`<h${level}>${renderInlineMarkdown(headingMatch[2])}</h${level}>`);
+      const level = Math.min(5, Math.max(2, headingMatch[1].length + headingOffset));
+      out.push(`<h${level}>${renderInlineMarkdown(headingMatch[2], repo)}</h${level}>`);
       continue;
     }
 
@@ -95,12 +105,12 @@ export function renderReleaseBodyHtml(markdown) {
         out.push('<ul>');
         inList = true;
       }
-      out.push(`<li>${renderInlineMarkdown(bulletMatch[1])}</li>`);
+      out.push(`<li>${renderInlineMarkdown(bulletMatch[1], repo)}</li>`);
       continue;
     }
 
     closeList();
-    out.push(`<p>${renderInlineMarkdown(trimmed)}</p>`);
+    out.push(`<p>${renderInlineMarkdown(trimmed, repo)}</p>`);
   }
 
   closeList();
@@ -120,7 +130,7 @@ function summarizeReleaseExcerpt(markdown) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!clean) return 'Performance improvements, bug fixes, and native macOS polish.';
-  return clean.length > 135 ? `${clean.slice(0, 132).trimEnd()}…` : clean;
+  return clean.length > 125 ? `${clean.slice(0, 122).trimEnd()}…` : clean;
 }
 
 function renderMoodMarkSvg(gradId = 'vc-nav-ring') {
@@ -143,7 +153,7 @@ function renderMoodMarkSvg(gradId = 'vc-nav-ring') {
 }
 
 function renderCopyButton(text, idleLabel = 'Copy') {
-  return `<button class="copy-btn" type="button" data-copy="${escapeHtml(text)}" aria-label="${escapeHtml(idleLabel)} command">
+  return `<button class="copy-btn" type="button" data-copy="${escapeHtml(text)}" aria-label="${escapeHtml(idleLabel)}">
   <span class="copy-btn__icons" aria-hidden="true">
     <svg class="copy-btn__icon copy-btn__icon--copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -174,7 +184,7 @@ function renderHead({ title, description, canonicalPath, repo }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="theme-color" content="#07080A">
+  <meta name="theme-color" content="#090A0E">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <link rel="icon" href="/assets/mark-on-dark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icon-128.png">
@@ -194,19 +204,16 @@ function renderHead({ title, description, canonicalPath, repo }) {
 </head>`;
 }
 
-function renderAmbientBackdrop() {
-  return `<div class="page-ambient" aria-hidden="true">
-    <div class="page-orb page-orb--1"></div>
-    <div class="page-orb page-orb--2"></div>
-    <div class="page-orb page-orb--3"></div>
-  </div>`;
+function renderAmbientBackdrop(enabled = true) {
+  if (!enabled) return '';
+  return `<div class="page-ambient" aria-hidden="true"></div>`;
 }
 
 function renderNavbar({ meta, starsCount, activeRoute }) {
   const isChangelog = activeRoute === '/changelog';
   const isGuide = activeRoute === '/guide';
   const homePrefix = activeRoute === '/' ? '' : '/';
-  const docsUrl = `https://github.com/${escapeHtml(meta.repo)}#readme`;
+  const repoUrl = `https://github.com/${escapeHtml(meta.repo)}`;
   const starsText = typeof starsCount === 'number' && starsCount > 0
     ? starsCount.toLocaleString('en-US')
     : 'Star';
@@ -219,17 +226,17 @@ function renderNavbar({ meta, starsCount, activeRoute }) {
     </a>
 
     <div class="nav-links">
-      <a class="nav-link" href="${homePrefix}#features">Features</a>
+      <a class="nav-link" href="${homePrefix}#screenshots">Features</a>
       <a class="nav-link" href="/guide"${isGuide ? ' aria-current="page"' : ''}>Guide</a>
       <a class="nav-link" href="/changelog"${isChangelog ? ' aria-current="page"' : ''}>Changelog</a>
-      <a class="nav-link" href="${docsUrl}" target="_blank" rel="noopener noreferrer">Docs</a>
+      <a class="nav-link" href="${repoUrl}" target="_blank" rel="noopener noreferrer">GitHub</a>
     </div>
 
     <div class="nav-actions">
       <button class="nav-cmdk-btn" type="button" data-open-cmdk aria-label="Open quick command palette" title="Open command palette (⌘K)">
         <kbd class="keycap">⌘</kbd><kbd class="keycap">K</kbd>
       </button>
-      <a class="icon-glass-btn nav-stars" href="https://github.com/${escapeHtml(meta.repo)}" target="_blank" rel="noopener noreferrer" aria-label="Star VibeCheck on GitHub">
+      <a class="icon-glass-btn nav-stars" href="${repoUrl}" target="_blank" rel="noopener noreferrer" aria-label="Star VibeCheck on GitHub">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
         <span class="tabular" data-gh-stars>${escapeHtml(starsText)}</span>
       </a>
@@ -237,19 +244,20 @@ function renderNavbar({ meta, starsCount, activeRoute }) {
         <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <svg class="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
       </button>
-      <a class="nav-cta" href="${homePrefix}#install">Download for macOS</a>
+      <a class="nav-cta" href="${homePrefix}#install">Install</a>
       <button class="icon-glass-btn nav-menu-btn" type="button" data-nav-toggle aria-expanded="false" aria-controls="vc-mobile-nav" aria-label="Toggle navigation menu">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
       </button>
     </div>
   </nav>
-  <div id="vc-mobile-nav" class="mobile-drawer liquid-glass" data-mobile-drawer>
-    <a href="${homePrefix}#features">Features</a>
+  <nav id="vc-mobile-nav" class="mobile-drawer liquid-glass" aria-label="Mobile navigation" data-mobile-drawer>
+    <a href="${homePrefix}#screenshots">Features</a>
     <a href="/guide">Guide</a>
     <a href="/changelog">Changelog</a>
-    <a href="${docsUrl}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
-    <a href="${homePrefix}#install">Download for macOS</a>
-  </div>
+    <a href="${repoUrl}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <button type="button" data-open-cmdk>Quick Jump (⌘K)</button>
+    <a href="${homePrefix}#install">Install for macOS</a>
+  </nav>
 </header>`;
 }
 
@@ -266,7 +274,6 @@ function renderFooter({ meta }) {
         <a href="${repoUrl}" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="/guide">Guide</a>
         <a href="/changelog">Changelog</a>
-        <a href="${repoUrl}#readme" target="_blank" rel="noopener noreferrer">Docs</a>
         <a href="${repoUrl}/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
         <a href="https://buymeacoffee.com/sarojshahi" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
       </div>
@@ -279,32 +286,47 @@ function renderFooter({ meta }) {
 </footer>`;
 }
 
-function renderCommandPaletteDialog({ meta }) {
+function renderCommandPaletteDialog({ meta, activeRoute }) {
   const repoUrl = `https://github.com/${escapeHtml(meta.repo)}`;
+  const isHome = activeRoute === '/';
+  const isGuide = activeRoute === '/guide';
+  const homePrefix = isHome ? '' : '/';
+
   const items = [
     { action: 'copy-brew', title: 'Copy Homebrew install command', group: 'Install', keys: 'brew' },
-    { action: 'scroll:#screenshots', title: 'Jump to Real App Screenshots', group: 'Navigate', keys: 'UI' },
-    { action: 'scroll:#ecosystem', title: 'Jump to Modules & Ecosystem Matrix', group: 'Navigate', keys: '11+' },
-    { action: 'scroll:#features', title: 'Jump to Interactive Bento Features', group: 'Navigate', keys: 'Demo' },
-    { action: 'goto:/guide', title: 'Open Step-by-Step Feature Guide', group: 'Page', keys: '/guide' },
+    ...(isHome
+      ? [
+          { action: 'scroll:#screenshots', title: 'Jump to Real App Screenshots', group: 'Section', keys: 'UI' },
+          { action: 'scroll:#ecosystem', title: 'Jump to Modules & Ecosystem Index', group: 'Section', keys: '16' },
+          { action: 'scroll:#features', title: 'Jump to Interactive Controls', group: 'Section', keys: 'Demo' },
+          { action: 'open-demo', title: 'Watch 14-second walkthrough video', group: 'Media', keys: 'MP4' },
+          { action: 'mood:cooked', title: 'Preview Cooked mood in hero menu bar', group: 'Hero', keys: '94 °C' },
+          { action: 'mood:vibing', title: 'Reset hero menu bar to Vibing', group: 'Hero', keys: 'OK' },
+        ]
+      : [{ action: `goto:${homePrefix}#install`, title: 'Jump to Install & Downloads', group: 'Page', keys: 'Home' }]),
+    { action: isGuide ? 'scroll:#getting-started' : 'goto:/guide', title: 'Open Step-by-Step Feature Guide', group: 'Page', keys: '/guide' },
+    ...GUIDE_CHAPTERS.map((ch) => ({
+      action: isGuide ? `scroll:#${ch.id}` : `goto:/guide#${ch.id}`,
+      title: `Guide: ${ch.title}`,
+      group: ch.badge,
+      keys: ch.shortcut || 'Guide',
+    })),
+    { action: isGuide ? 'scroll:#shortcuts' : 'goto:/guide#shortcuts', title: 'Keyboard Shortcuts Reference', group: 'Reference', keys: 'Keys' },
     { action: 'goto:/changelog', title: 'Open Auto-Updating Changelog', group: 'Page', keys: '/changelog' },
-    { action: 'open-demo', title: 'Watch 14-second walkthrough video', group: 'Media', keys: 'MP4' },
     { action: 'toggle-theme', title: 'Toggle Obsidian / Alabaster appearance', group: 'Theme', keys: '☀/☾' },
-    { action: 'mood:cooked', title: 'Preview Cooked mood in hero menu bar', group: 'Hero', keys: '94 °C' },
-    { action: 'mood:vibing', title: 'Reset hero menu bar to Vibing', group: 'Hero', keys: 'OK' },
     { action: `external:${repoUrl}`, title: 'Open GitHub Repository', group: 'External', keys: '↗' },
   ];
 
   return `<dialog id="vc-site-cmdk" class="cmdk-dialog" aria-label="Site command palette">
   <div class="cmdk-search-bar">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-subtle); flex-shrink: 0;" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    <input class="cmdk-input" type="search" placeholder="Type a command or jump to…" data-cmdk-input aria-label="Search site commands">
+    <input class="cmdk-input" type="search" role="combobox" aria-expanded="true" aria-controls="vc-cmdk-list" aria-autocomplete="list" aria-activedescendant="vc-cmdk-opt-0" placeholder="Jump to any feature, guide chapter, or command…" data-cmdk-input aria-label="Search site commands">
     <kbd class="keycap">Esc</kbd>
   </div>
-  <div class="cmdk-list" role="listbox" data-cmdk-list>
+  <div id="vc-cmdk-list" class="cmdk-list" role="listbox" data-cmdk-list>
     ${items
       .map(
-        (item, idx) => `<button class="cmdk-item${idx === 0 ? ' is-selected' : ''}" type="button" role="option" aria-selected="${idx === 0 ? 'true' : 'false'}" data-cmdk-action="${escapeHtml(item.action)}" data-cmdk-text="${escapeHtml(`${item.title} ${item.group}`.toLowerCase())}">
+        (item, idx) => `<button id="vc-cmdk-opt-${idx}" class="cmdk-item${idx === 0 ? ' is-selected' : ''}" type="button" role="option" aria-selected="${idx === 0 ? 'true' : 'false'}" data-cmdk-action="${escapeHtml(item.action)}" data-cmdk-text="${escapeHtml(`${item.title} ${item.group} ${item.keys}`.toLowerCase())}">
       <span>${escapeHtml(item.title)}</span>
       <span style="display: inline-flex; align-items: center; gap: 8px;">
         <span class="cmdk-item__group">${escapeHtml(item.group)}</span>
@@ -334,54 +356,48 @@ function renderShotLightbox() {
   </dialog>`;
 }
 
-export function renderHomePage({ meta, starsCount, releases, featureGroups, modules, faqs }) {
+export function renderHomePage({ meta, starsCount, releases, modules }) {
   const brewCommand = 'brew install --cask saroj-shahi/tap/vibecheck';
   const brewTapCommand = `brew tap saroj-shahi/tap\nbrew trust --cask saroj-shahi/tap/vibecheck\nbrew install --cask saroj-shahi/tap/vibecheck`;
   const curlCommand = 'curl -fsSL https://raw.githubusercontent.com/saroj-shahi/vibecheck/main/scripts/install.sh | bash';
   const updateUninstallCommand = `# Update via Homebrew\nbrew upgrade --cask saroj-shahi/tap/vibecheck\n\n# Uninstall via Homebrew\nbrew uninstall --cask saroj-shahi/tap/vibecheck`;
 
-  const latestRelease = (releases && releases.length > 0)
-    ? releases[0]
-    : {
-        tagName: `v${meta.version}`,
-        name: `VibeCheck ${meta.version}`,
-        publishedAt: '',
-        body: 'Latest native macOS release built with SwiftPM. See GitHub Releases for full details.',
-        htmlUrl: `https://github.com/${meta.repo}/releases/latest`,
-        zipUrl: `https://github.com/${meta.repo}/releases/latest`,
-      };
+  const latestRelease = releases && releases.length > 0 ? releases[0] : null;
+  const latestTag = latestRelease ? latestRelease.tagName : `v${meta.version}`;
 
   const galleryShots = [
     { id: 'cpu', label: 'CPU', title: 'CPU & Vibe Replay', tag: '24H / 7D / 30D', image: '/assets/cpu.png', aspect: 'portrait', alt: 'Real VibeCheck CPU panel with P/E core bars and Vibe Replay timeline' },
     { id: 'deck', label: 'Deck', title: 'The Deck', tag: 'Non-activating cockpit', image: '/assets/deck.png', aspect: 'portrait', alt: 'Real VibeCheck Deck popover showing verdict, quick controls, summary card, and live tiles' },
     { id: 'agents', label: 'AI Agents', title: 'AI Agents', tag: '100% local logs', image: '/assets/agents.png', aspect: 'portrait', alt: 'Real VibeCheck AI Agents panel tracking Claude Code sessions, limits, and token pace' },
+    { id: 'gpu', label: 'GPU', title: 'Apple Silicon GPU', tag: 'Renderer & power', image: '/assets/gpu.png', aspect: 'portrait', alt: 'Real VibeCheck GPU panel showing utilization, renderer/tiler split, VRAM, and live wattage' },
     { id: 'memory', label: 'Memory', title: 'Memory & Pressure', tag: 'Swap & growth', image: '/assets/memory.png', aspect: 'portrait', alt: 'Real VibeCheck Memory panel with pressure bar and hourly app growth' },
+    { id: 'network', label: 'Network', title: 'Network & Ports', tag: 'Dev server stopper', image: '/assets/network.png', aspect: 'portrait', alt: 'Real VibeCheck Network panel showing upload/download rates, Wi-Fi info, and listening ports' },
     { id: 'battery', label: 'Battery', title: 'Battery & Energy', tag: '90-day health', image: '/assets/battery.png', aspect: 'portrait', alt: 'Real VibeCheck Battery panel with health, wattage, and energy leaderboard' },
     { id: 'sensors', label: 'Sensors', title: 'Sensors & Fan', tag: 'SoC, SSD & RPM', image: '/assets/sensors.png', aspect: 'portrait', alt: 'Real VibeCheck Sensors panel with thermal readouts and wattage' },
     { id: 'calendar', label: 'Nepali BS', title: 'AD & Nepali BS Calendar', tag: 'BS 2000–2099', image: '/assets/nepali-calendar.png', aspect: 'portrait', alt: 'Real VibeCheck unified AD and Nepali Bikram Sambat calendar' },
     { id: 'palette', label: '⌘K Palette', title: '⌘K Command Palette', tag: 'Type-to-act', image: '/assets/palette.png', aspect: 'portrait', alt: 'Real VibeCheck Command Palette for modules, settings, and quick actions' },
-    { id: 'settings', label: 'Settings', title: 'Menu Bar & Notch Settings', tag: 'Live preview stage', image: '/assets/settings-menubar.png', aspect: 'landscape', alt: 'Real VibeCheck Settings window with live Menu Bar and notch preview' },
+    { id: 'settings', label: 'Menu Bar', title: 'Menu Bar & Notch Settings', tag: 'Live preview stage', image: '/assets/settings-menubar.png', aspect: 'landscape', alt: 'Real VibeCheck Settings window with live Menu Bar and notch preview' },
     { id: 'alerts', label: 'Alerts', title: 'Plain-English Alerts', tag: 'Threshold gauges', image: '/assets/settings-alerts.png', aspect: 'landscape', alt: 'Real VibeCheck Settings Alerts rules written as plain sentences' },
     { id: 'keepawake', label: 'Keep Awake', title: 'IOKit Keep Awake', tag: '8 auto triggers', image: '/assets/settings-keepawake.png', aspect: 'landscape', alt: 'Real VibeCheck Settings Keep Awake timers and automatic triggers' },
   ];
 
   const ecosystemTiles = [
-    { id: 'cpu', cat: 'system', badge: 'CPU', color: '#36B6F2', title: 'CPU & Vibe Replay', desc: 'P/E core splits, folded helper apps & 30-day timeline.', meta: 'Module · Shot', shot: 'cpu' },
-    { id: 'gpu', cat: 'system', badge: 'GPU', color: '#3DE0B5', title: 'Apple Silicon GPU', desc: 'Renderer/tiler split, VRAM usage & live GPU wattage.', meta: 'Module', shot: '' },
-    { id: 'memory', cat: 'system', badge: 'MEM', color: '#36B6F2', title: 'Memory & Pressure', desc: 'Interactive pressure bar, swap & hourly growth.', meta: 'Module · Shot', shot: 'memory' },
-    { id: 'network', cat: 'system', badge: 'NET', color: '#3DE0B5', title: 'Network & Ports', desc: 'Per-app traffic, listening ports & dev-server stopper.', meta: 'Module', shot: '' },
-    { id: 'sensors', cat: 'system', badge: '°C', color: '#FFC542', title: 'Sensors & Wattage', desc: 'SoC, SSD & battery temps, fan RPM & adapter watts.', meta: 'Module · Shot', shot: 'sensors' },
-    { id: 'battery', cat: 'system', badge: 'BAT', color: '#3DE0B5', title: 'Battery & Energy', desc: '90-day health history, sleep drain & Energy Leaderboard.', meta: 'Module · Shot', shot: 'battery' },
-    { id: 'disk', cat: 'system', badge: 'SSD', color: '#AEB4D6', title: 'Disk & USB Devices', desc: 'Live read/write I/O, volume free space & USB tree.', meta: 'Module · Shot', shot: 'deck' },
-    { id: 'agents', cat: 'agents', badge: 'AI', color: '#8B6CFF', title: '5 Local AI CLIs', desc: 'Claude Code, Codex, Copilot CLI, OpenCode & Antigravity.', meta: 'Module · Shot', shot: 'agents' },
-    { id: 'hooks', cat: 'agents', badge: '{ }', color: '#8B6CFF', title: 'Zero-Polling Vibe Hooks', desc: 'Drop JSON in ~/.config/vibecheck/hooks/ to pulse the ring.', meta: 'Local API', shot: '' },
-    { id: 'calendar', cat: 'productivity', badge: 'BS', color: '#36B6F2', title: 'AD & Nepali BS Calendar', desc: 'BS 2000–2099, Nepal holidays, converter & Apple Calendar.', meta: 'Module · Shot', shot: 'calendar' },
-    { id: 'todo', cat: 'productivity', badge: '✓', color: '#FFC542', title: 'Reminders To-do & Weather', desc: 'Multi-line composer, 4s undo & Open-Meteo forecasts.', meta: 'Module · Shot', shot: 'deck' },
-    { id: 'palette', cat: 'productivity', badge: '⌘K', color: '#8B6CFF', title: '⌘K Command Palette', desc: 'Jump to any Setting, clean keyboard or quit top culprits.', meta: 'Deck · Shot', shot: 'palette' },
-    { id: 'keepawake', cat: 'productivity', badge: '☕', color: '#3DE0B5', title: 'IOKit Keep Awake', desc: 'Hold dial timers, focus sessions & 8 automatic triggers.', meta: 'Control · Shot', shot: 'keepawake' },
-    { id: 'alerts', cat: 'productivity', badge: '!', color: '#FF5A5F', title: 'Plain-English Alerts', desc: 'Sentence rules with gauges, smart alerts & Call Guard.', meta: 'Alerts · Shot', shot: 'alerts' },
-    { id: 'raycast', cat: 'integrations', badge: 'RC', color: '#FF5A5F', title: 'Raycast Extension', desc: 'Mac Vibe, Menu Bar & Culprits commands in integrations/raycast.', meta: 'Integration', shot: '' },
-    { id: 'cli', cat: 'integrations', badge: '>_', color: '#3DE0B5', title: 'CLI, Widgets & Siri', desc: 'vibecheck status --json, WidgetKit & 10 App Intents.', meta: 'CLI · Shot', shot: 'settings' },
+    { id: 'cpu', cat: 'system', badge: 'CPU', tone: 'sky', title: 'CPU & Vibe Replay', desc: 'P/E core splits, folded helper apps & 30-day timeline.', meta: 'Monitor · Step guide', guideId: 'cpu-gpu' },
+    { id: 'gpu', cat: 'system', badge: 'GPU', tone: 'mint', title: 'Apple Silicon GPU', desc: 'Renderer/tiler split, VRAM usage & live GPU wattage.', meta: 'Monitor · Step guide', guideId: 'cpu-gpu' },
+    { id: 'memory', cat: 'system', badge: 'MEM', tone: 'sky', title: 'Memory & Pressure', desc: 'Interactive pressure bar, swap & hourly leak growth.', meta: 'Monitor · Step guide', guideId: 'memory-network-disk' },
+    { id: 'network', cat: 'system', badge: 'NET', tone: 'mint', title: 'Network & Ports', desc: 'Per-app traffic, listening ports & dev-server stopper.', meta: 'Monitor · Step guide', guideId: 'memory-network-disk' },
+    { id: 'sensors', cat: 'system', badge: '°C', tone: 'amber', title: 'Sensors & Wattage', desc: 'SoC, SSD & battery temps, fan RPM & adapter watts.', meta: 'Monitor · Step guide', guideId: 'sensors-battery' },
+    { id: 'battery', cat: 'system', badge: 'BAT', tone: 'mint', title: 'Battery & Energy', desc: '90-day health history, sleep drain & Energy Leaderboard.', meta: 'Monitor · Step guide', guideId: 'sensors-battery' },
+    { id: 'disk', cat: 'system', badge: 'SSD', tone: 'neutral', title: 'Disk & USB Devices', desc: 'Live read/write I/O, volume free space & USB tree.', meta: 'Monitor · Step guide', guideId: 'memory-network-disk' },
+    { id: 'agents', cat: 'agents', badge: 'AI', tone: 'violet', title: '5 Local AI CLIs', desc: 'Claude Code, Codex, Copilot CLI, OpenCode & Antigravity.', meta: 'AI Logs · Step guide', guideId: 'ai-agents' },
+    { id: 'hooks', cat: 'agents', badge: '{ }', tone: 'violet', title: 'Zero-Polling Vibe Hooks', desc: 'Drop JSON in ~/.config/vibecheck/hooks/ to pulse the ring.', meta: 'Local API · Step guide', guideId: 'ai-agents' },
+    { id: 'calendar', cat: 'productivity', badge: 'BS', tone: 'sky', title: 'AD & Nepali BS Calendar', desc: 'BS 2000–2099, Nepal holidays, converter & Apple Calendar.', meta: 'Extra · Step guide', guideId: 'calendar-todo-weather' },
+    { id: 'todo', cat: 'productivity', badge: '✓', tone: 'amber', title: 'Reminders To-do & Weather', desc: 'Multi-line composer, 4s undo & Open-Meteo forecasts.', meta: 'Extra · Step guide', guideId: 'calendar-todo-weather' },
+    { id: 'palette', cat: 'productivity', badge: '⌘K', tone: 'violet', title: '⌘K Command Palette', desc: 'Jump to any Setting, clean keyboard or quit top culprits.', meta: 'Deck · Step guide', guideId: 'command-palette' },
+    { id: 'keepawake', cat: 'productivity', badge: '☕', tone: 'mint', title: 'IOKit Keep Awake', desc: 'Hold dial timers, focus sessions & 8 automatic triggers.', meta: 'Control · Step guide', guideId: 'keep-awake' },
+    { id: 'alerts', cat: 'productivity', badge: '!', tone: 'red', title: 'Plain-English Alerts', desc: 'Sentence rules with gauges, smart alerts & Call Guard.', meta: 'Alerts · Step guide', guideId: 'alerts' },
+    { id: 'raycast', cat: 'integrations', badge: 'RC', tone: 'red', title: 'Raycast Extension', desc: 'Mac Vibe, Menu Bar & Culprits commands in integrations/raycast.', meta: 'Integration · Setup', guideId: 'integrations' },
+    { id: 'cli', cat: 'integrations', badge: '>_', tone: 'mint', title: 'CLI, Widgets & Siri', desc: 'vibecheck status --json, WidgetKit & 10 App Intents.', meta: 'CLI · Step guide', guideId: 'integrations' },
   ];
 
   const deckTiles = [
@@ -393,34 +409,37 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
     { id: 'calendar', name: 'Nepali BS', val: '३ कार्तिक', sub: '2083 · Oct 20', bar: '55%', color: '#36B6F2', spark: '', detail: 'Offline-first BS 2000–2099 · Nepal holidays & BS ⇄ AD converter' },
   ];
 
+  const moduleCount = (modules && modules.length) || 11;
+
   return `${renderHead({
-    title: 'VibeCheck — Mac health in one ring',
-    description: 'Open-source macOS menu bar utility. One calm ring tells you whether your Mac is vibing or cooked—with plain-English verdicts and local AI agent limits.',
+    title: 'VibeCheck — Native macOS System Monitor & AI Limit Tracker',
+    description: 'Open-source native Swift macOS menu bar monitor for CPU, GPU, memory, thermals, battery, and local AI coding agent limits—zero Electron, zero telemetry.',
     canonicalPath: '/',
     repo: meta.repo,
   })}
 <body data-repo="${escapeHtml(meta.repo)}">
-  ${renderAmbientBackdrop()}
+  ${renderAmbientBackdrop(true)}
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="vc-live-status" class="sr-only" aria-live="polite"></div>
 
   ${renderNavbar({ meta, starsCount, activeRoute: '/' })}
 
   <main id="main">
-    <!-- 2. Hero Section: Interactive macOS Menu Bar & Spring-Loaded Liquid Glass Popover -->
+    <!-- Hero Section: Focused Positioning + Interactive Menu Bar & Liquid Glass Popover -->
     <section class="hero">
       <div class="container">
-        <div class="hero-dial-wrap reveal-hero" style="--stagger: 0">
-          <div class="hero-pedestal">
-            <div class="hero-dial" data-hero-dial>
-              <img src="/assets/icon-512.png" alt="VibeCheck brushed titanium Mood Dial app icon" width="84" height="84">
-            </div>
-          </div>
-        </div>
-
-        <div class="eyebrow-pill liquid-glass reveal-hero" style="--stagger: 1">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Open Source · macOS ${escapeHtml(meta.minMacOS)}+ · Native Swift · <span data-gh-latest-tag>v${escapeHtml(meta.version)}</span></span>
+        <div class="hero-brand-row reveal-hero" style="--stagger: 0">
+          <img class="hero-app-icon" src="/assets/icon-512.png" alt="VibeCheck app icon" width="44" height="44">
+          <span class="hero-meta-line">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-gh-latest-tag>${escapeHtml(latestTag)}</span>
+            <span aria-hidden="true">·</span>
+            <span>macOS ${escapeHtml(meta.minMacOS)}+</span>
+            <span aria-hidden="true">·</span>
+            <span>Native Swift</span>
+            <span aria-hidden="true">·</span>
+            <span>GPL-3.0</span>
+          </span>
         </div>
 
         <h1 class="hero-headline reveal-hero" style="--stagger: 1">
@@ -428,47 +447,35 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
         </h1>
 
         <p class="hero-copy reveal-hero" style="--stagger: 2">
-          Is your Mac vibing or cooked? One glance tells you—with plain-English verdicts, runaway culprit attribution, and local AI coding agent limits.
+          Native Swift macOS menu bar monitor for CPU, GPU, memory, thermals, and local AI coding agent limits—zero Electron, zero telemetry.
         </p>
 
         <div class="hero-actions reveal-hero" style="--stagger: 3">
           <a class="primary-cta" href="#install">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Download for macOS
+            Install VibeCheck
           </a>
-          <div class="brew-pill liquid-glass">
+          <div class="brew-pill">
             <code class="brew-pill__cmd"><span class="brew-pill__prompt">$</span>${escapeHtml(brewCommand)}</code>
             ${renderCopyButton(brewCommand, 'Copy')}
           </div>
         </div>
 
-        <div class="hero-subnote reveal-hero" style="--stagger: 4; margin-bottom: 14px;">
+        <div class="hero-subnote reveal-hero" style="--stagger: 4">
           <span>Apple Silicon &amp; Universal</span>
           <span aria-hidden="true">·</span>
-          <span>Free &amp; GPL-3.0</span>
+          <span>100% Local</span>
+          <span aria-hidden="true">·</span>
+          <a href="/guide" style="color: var(--text-muted); font-weight: 500;">Step-by-step guide</a>
           <span aria-hidden="true">·</span>
           <button class="hero-demo-link" type="button" data-open-demo>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            Watch 14s walkthrough
+            Watch 14s demo
           </button>
         </div>
 
-        <div class="hero-kbd-hints reveal-hero" style="--stagger: 4">
-          <button class="hero-kbd-item" type="button" data-open-cmdk style="color: inherit;">
-            <kbd class="keycap" data-keycap="cmd">⌘</kbd><kbd class="keycap" data-keycap="k">K</kbd>
-            <span>Quick Jump</span>
-          </button>
-          <span aria-hidden="true">·</span>
-          <span class="hero-kbd-item"><kbd class="keycap">⌥</kbd><span>Click ring to keep awake</span></span>
-          <span aria-hidden="true">·</span>
-          <span class="hero-kbd-item"><kbd class="keycap" data-keycap="esc">Esc</kbd><span>Fold back</span></span>
-        </div>
-
-        <!-- Hyper-realistic Interactive macOS Menu Bar + Liquid Glass Popover -->
+        <!-- Interactive macOS Menu Bar + Liquid Glass Popover Centerpiece -->
         <div class="menubar-stage reveal-hero" style="--stagger: 5" data-menubar-stage data-mood="vibing">
-          <div class="stage-orb stage-orb--a" aria-hidden="true"></div>
-          <div class="stage-orb stage-orb--b" aria-hidden="true"></div>
-
           <div class="macos-bar" role="region" aria-label="Interactive macOS menu bar simulation">
             <div class="macos-bar__left">
               <span aria-hidden="true"></span>
@@ -483,7 +490,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
               <span class="macos-bar__metric tabular">19%</span>
               <span class="macos-bar__metric">Claude 65%</span>
 
-              <button class="macos-bar__ring-trigger" type="button" data-popover-toggle aria-expanded="true" aria-controls="vc-hero-popover" title="Click to toggle VibeCheck Liquid Glass popover">
+              <button class="macos-bar__ring-trigger" type="button" data-popover-toggle aria-expanded="true" aria-controls="vc-hero-popover" title="Click to toggle popover · Option-click to toggle Keep Awake">
                 <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
                   <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"/>
                   <circle data-bar-ring-arc cx="10" cy="10" r="7" fill="none" stroke="#3DE0B5" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="44" stroke-dashoffset="6" transform="rotate(-45 10 10)"/>
@@ -499,27 +506,27 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
           <div class="stage-workspace">
             <div class="stage-controls">
               <div>
-                <p class="stage-hint">Live menu bar simulation</p>
+                <p class="stage-hint">Interactive menu bar preview</p>
                 <h2 class="stage-caption" data-stage-headline>Monochrome when calm. Honest when busy.</h2>
                 <p class="stage-subcopy" data-stage-copy>
-                  Switch your Mac’s mood below or click the ring in the menu bar above to morph the Liquid Glass deck open and closed.
+                  Switch states below, click the menu bar ring to open or close the Deck, or Option-click it to toggle Keep Awake.
                 </p>
 
                 <div class="seg-group" role="tablist" aria-label="Mac mood state preview" data-seg-group>
                   <span class="seg-indicator" aria-hidden="true"></span>
-                  <button class="seg-btn" type="button" role="tab" aria-selected="true" data-mood-select="vibing">
+                  <button class="seg-btn" type="button" role="tab" tabindex="0" aria-selected="true" data-mood-select="vibing">
                     <span class="seg-dot" style="background: #3DE0B5"></span>Vibing
                   </button>
-                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mood-select="mid">
+                  <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-mood-select="mid">
                     <span class="seg-dot" style="background: #FFC542"></span>Mid
                   </button>
-                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mood-select="cooked">
+                  <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-mood-select="cooked">
                     <span class="seg-dot" style="background: #FF5A5F"></span>Cooked
                   </button>
                 </div>
 
                 <div class="stage-ring-note">
-                  <span>Click any tile inside the deck to unfold its detail card, or toggle Keep Awake and Brightness live.</span>
+                  <span>Click any tile inside the Deck to unfold details, or adjust Keep Awake and Display Brightness live.</span>
                 </div>
               </div>
             </div>
@@ -578,7 +585,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
                 <div class="vc-popover__detail" data-popover-detail hidden>
                   <button class="vc-detail-back" type="button" data-popover-back>← Back to Deck</button>
                   <div class="vc-detail-card">
-                    <h4 data-detail-title>CPU</h4>
+                    <h3 data-detail-title style="margin: 0 0 6px; font-family: var(--font-display); font-size: 18px;">CPU</h3>
                     <div class="agent-tokens tabular" style="margin-bottom: 8px;" data-detail-val>20%</div>
                     <div class="vc-detail-bar"><span data-detail-bar style="width: 28%"></span></div>
                     <p data-detail-text>10 cores (4P + 6E) · Load 2.53 · Vibe Replay clean</p>
@@ -600,30 +607,34 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
           <span class="section-eyebrow">Real macOS App</span>
           <h2 class="section-title">Actual native SwiftUI &amp; AppKit panels.</h2>
           <p class="section-desc">
-            Every view captured directly from VibeCheck on macOS. Select any panel below, or click the centered panel to inspect it full-size.
+            Every view captured directly from VibeCheck on macOS. Pick any panel below, or click the center panel to inspect it full-size.
           </p>
         </div>
 
-        <div class="menubar-shot-strip liquid-glass">
+        <div class="menubar-shot-strip surface-card">
           <span class="menubar-shot-strip__label">Actual menu bar capture</span>
           <img class="menubar-shot-strip__img" src="/assets/menubar.png" alt="Actual VibeCheck macOS menu bar items: battery, weather, CPU and GPU graphs, temperature, agent limits, network" width="1280" height="100" loading="lazy">
         </div>
 
         <div class="shot-stage">
           <div class="shot-pill-bar-wrap">
-            <div class="seg-group" role="tablist" aria-label="Inspect real app screenshots" data-seg-group>
-              <span class="seg-indicator" aria-hidden="true"></span>
+            <div class="shot-chips" role="tablist" aria-label="Inspect real app screenshots" data-shot-tablist>
               ${galleryShots
-                .slice(0, 9)
                 .map(
-                  (shot) => `<button class="seg-btn" type="button" role="tab" aria-selected="${shot.id === 'deck' ? 'true' : 'false'}" data-shot-tab="${escapeHtml(shot.id)}">${escapeHtml(shot.label)}</button>`
+                  (shot) => `<button class="shot-chip" type="button" role="tab" tabindex="${shot.id === 'deck' ? '0' : '-1'}" aria-selected="${shot.id === 'deck' ? 'true' : 'false'}" data-shot-tab="${escapeHtml(shot.id)}">${escapeHtml(shot.label)}</button>`
                 )
                 .join('\n              ')}
+            </div>
+
+            <div class="shot-nav-bar">
+              <button class="shot-nav-btn" type="button" data-shot-prev aria-label="Previous screenshot">← Prev</button>
+              <span class="shot-counter tabular" data-shot-counter aria-live="polite">2 / ${escapeHtml(String(galleryShots.length))}</span>
+              <button class="shot-nav-btn" type="button" data-shot-next aria-label="Next screenshot">Next →</button>
             </div>
           </div>
 
           <div class="shot-grid">
-            <button class="shot-card shot-card--left liquid-glass" type="button" data-shot-card="left" aria-label="Focus left screenshot">
+            <button class="shot-card shot-card--left surface-card" type="button" data-shot-card="left" aria-label="Focus previous screenshot: CPU & Vibe Replay">
               <div class="shot-card__frame" data-aspect="${escapeHtml(galleryShots[0].aspect)}">
                 <img class="shot-card__img" src="${escapeHtml(galleryShots[0].image)}" alt="${escapeHtml(galleryShots[0].alt)}" loading="lazy">
               </div>
@@ -633,7 +644,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
               </div>
             </button>
 
-            <button class="shot-card shot-card--center liquid-glass" type="button" data-shot-card="center" aria-label="Inspect full-size screenshot">
+            <button class="shot-card shot-card--center surface-card" type="button" data-shot-card="center" aria-label="Inspect full-size screenshot: The Deck">
               <div class="shot-card__frame" data-aspect="${escapeHtml(galleryShots[1].aspect)}">
                 <img class="shot-card__img" src="${escapeHtml(galleryShots[1].image)}" alt="${escapeHtml(galleryShots[1].alt)}" loading="lazy">
               </div>
@@ -643,7 +654,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
               </div>
             </button>
 
-            <button class="shot-card shot-card--right liquid-glass" type="button" data-shot-card="right" aria-label="Focus right screenshot">
+            <button class="shot-card shot-card--right surface-card" type="button" data-shot-card="right" aria-label="Focus next screenshot: AI Agents">
               <div class="shot-card__frame" data-aspect="${escapeHtml(galleryShots[2].aspect)}">
                 <img class="shot-card__img" src="${escapeHtml(galleryShots[2].image)}" alt="${escapeHtml(galleryShots[2].alt)}" loading="lazy">
               </div>
@@ -654,115 +665,118 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
             </button>
           </div>
 
-          <p class="shot-caption-hint">Click the center panel to open full 2× resolution · Side panels or pills above to switch</p>
+          <p class="shot-caption-hint">Click the centered panel to inspect full 2× resolution · Use Prev / Next or chips above to switch panels</p>
         </div>
       </div>
     </section>
 
     <div class="ray-divider" aria-hidden="true"></div>
 
-    <!-- Raycast-Style Modules & Ecosystem Matrix -->
+    <!-- Modules & Ecosystem Matrix (Every tile links straight into its step-by-step guide) -->
     <section class="section reveal-on-scroll" id="ecosystem">
       <div class="container">
         <div class="eco-header">
           <div class="section-header" style="margin-bottom: 0;">
-            <span class="section-eyebrow">Modules &amp; Ecosystem</span>
+            <span class="section-eyebrow">Modules &amp; Integrations</span>
             <h2 class="section-title">Everything your Mac does, indexed.</h2>
-            <p class="section-desc">11 native monitors, 5 local AI coding CLIs, Raycast integration, and zero-polling Vibe Hooks.</p>
+            <p class="section-desc">
+              ${escapeHtml(String(moduleCount))} native monitors, 5 local AI CLIs, Raycast, and Vibe Hooks. Select any tile for its step-by-step setup &amp; options.
+            </p>
           </div>
 
           <div class="seg-group" role="tablist" aria-label="Filter modules and ecosystem" data-seg-group>
             <span class="seg-indicator" aria-hidden="true"></span>
-            <button class="seg-btn" type="button" role="tab" aria-selected="true" data-eco-filter="all">All</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-eco-filter="system">System</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-eco-filter="agents">AI Agents</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-eco-filter="productivity">Productivity</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-eco-filter="integrations">Integrations</button>
+            <button class="seg-btn" type="button" role="tab" tabindex="0" aria-selected="true" data-eco-filter="all">All</button>
+            <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-eco-filter="system">System</button>
+            <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-eco-filter="agents">AI Agents</button>
+            <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-eco-filter="productivity">Productivity</button>
+            <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-eco-filter="integrations">Integrations</button>
           </div>
         </div>
 
-        <div class="ecosystem-grid proximity-grid" data-proximity-grid>
+        <div class="ecosystem-grid">
           ${ecosystemTiles
             .map(
-              (tile) => `<button class="eco-tile liquid-glass liquid-glass--interactive" type="button" data-eco-cat="${escapeHtml(tile.cat)}"${tile.shot ? ` data-eco-shot="${escapeHtml(tile.shot)}"` : ''}>
+              (tile) => `<a class="eco-tile surface-card surface-card--interactive" href="/guide#${escapeHtml(tile.guideId)}" data-eco-cat="${escapeHtml(tile.cat)}">
             <div class="eco-tile__top">
-              <span class="eco-tile__badge" style="color: ${escapeHtml(tile.color)}">${escapeHtml(tile.badge)}</span>
-              <span class="eco-tile__arrow" aria-hidden="true">${tile.shot ? '→' : '·'}</span>
+              <span class="eco-tile__badge badge-${escapeHtml(tile.tone)}">${escapeHtml(tile.badge)}</span>
+              <span class="eco-tile__arrow" aria-hidden="true">→</span>
             </div>
             <div>
               <h3 class="eco-tile__title">${escapeHtml(tile.title)}</h3>
               <p class="eco-tile__desc">${escapeHtml(tile.desc)}</p>
             </div>
             <span class="eco-tile__meta">${escapeHtml(tile.meta)}</span>
-          </button>`
+          </a>`
             )
             .join('\n          ')}
         </div>
+
+        <p style="margin: 18px 0 0;">
+          <a href="/guide" style="font-size: 14px; font-weight: 600; color: var(--accent);">Open the complete step-by-step feature &amp; options guide →</a>
+        </p>
       </div>
     </section>
 
     <div class="ray-divider" aria-hidden="true"></div>
 
-    <!-- 3. Bento Feature Grid (5 Interactive Micro-Demo Cards) -->
+    <!-- Focused Key Capabilities (4 Interactive Micro-Demos) -->
     <section class="section reveal-on-scroll" id="features">
       <div class="container">
         <div class="section-header">
           <span class="section-eyebrow">Built to feel native</span>
           <h2 class="section-title">Tactile control, without stealing focus.</h2>
           <p class="section-desc">
-            Every surface answers in plain English first and puts real system controls one click deeper. Try any card below.
-          </p>
-          <p style="margin: 12px 0 0;">
-            <a href="/guide" style="font-size: 14px; font-weight: 600; color: var(--accent);">Read the full step-by-step feature &amp; options guide →</a>
+            Every surface answers in plain English first and puts real system controls one click deeper.
           </p>
         </div>
 
-        <div class="bento-grid proximity-grid" data-proximity-grid>
+        <div class="bento-grid">
           <!-- Card 1: ⌘K Command Palette -->
-          <article class="bento-card bento-card--7 liquid-glass liquid-glass--interactive">
+          <article class="bento-card bento-card--6 surface-card">
             <div>
               <span class="bento-kicker">⌘K Command Palette</span>
-              <h3>Type to act across modules, Settings, and runaway apps.</h3>
+              <h3>Type to act across modules, Settings, and culprits.</h3>
               <p>Jump straight to any Setting (<code>notch</code>, <code>chime</code>), search clipboard history, or run system actions without leaving your window.</p>
             </div>
             <div class="micro-demo">
               <div class="cmd-list" role="listbox" aria-label="Interactive command palette preview">
-                <button class="cmd-row is-active" type="button" data-cmd-row data-cmd-result="Keep Awake enabled for 1 hour (IOKit assertion active).">
+                <button class="cmd-row is-active" type="button" role="option" aria-selected="true" data-cmd-row data-cmd-result="Keep Awake enabled for 1 hour (IOKit assertion active).">
                   <span>Keep Mac awake for 1 hour</span>
                   <kbd class="cmd-kbd">⌃⌥⌘A</kbd>
                 </button>
-                <button class="cmd-row" type="button" data-cmd-row data-cmd-result="Stopped idle localhost dev server on port 3000.">
+                <button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-row data-cmd-result="Stopped idle localhost dev server on port 3000.">
                   <span>Stop forgotten dev servers</span>
                   <kbd class="cmd-kbd">↩</kbd>
                 </button>
-                <button class="cmd-row" type="button" data-cmd-row data-cmd-result="Exported 1200×630 Vibe Card PNG (apps hidden).">
+                <button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-row data-cmd-result="Exported 1200×630 Vibe Card PNG (apps hidden).">
                   <span>Share 1200×630 Vibe Card</span>
                   <kbd class="cmd-kbd">⌘S</kbd>
                 </button>
-                <button class="cmd-row" type="button" data-cmd-row data-cmd-result="Opened AI Agents panel · 65% Claude window remaining.">
+                <button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-row data-cmd-result="Opened AI Agents panel · 65% Claude window remaining.">
                   <span>Open AI Agents &amp; token limits</span>
-                  <kbd class="cmd-kbd">⌘0</kbd>
+                  <kbd class="cmd-kbd">⌘8</kbd>
                 </button>
               </div>
-              <div class="cmd-toast" data-cmd-toast>Click a command to preview action feedback.</div>
+              <div class="cmd-toast" data-cmd-toast aria-live="polite">Click a command to preview action feedback.</div>
             </div>
           </article>
 
           <!-- Card 2: Local AI Agents -->
-          <article class="bento-card bento-card--5 liquid-glass liquid-glass--interactive">
+          <article class="bento-card bento-card--6 surface-card">
             <div>
-              <span class="bento-kicker">100% Local AI Logs</span>
+              <span class="bento-kicker">100% Local AI Logs &amp; Vibe Hooks</span>
               <h3>Live pace &amp; run-out forecasts.</h3>
               <p>Reads local logs for 5 AI coding CLIs plus zero-polling Vibe Hooks—nothing ever leaves your Mac.</p>
             </div>
             <div class="micro-demo">
               <div class="seg-group" role="tablist" aria-label="Select AI coding agent" data-seg-group>
                 <span class="seg-indicator" aria-hidden="true"></span>
-                <button class="seg-btn" type="button" role="tab" aria-selected="true" data-agent-tab="claude">Claude</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-agent-tab="codex">Codex</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-agent-tab="copilot">Copilot</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-agent-tab="opencode">OpenCode</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-agent-tab="antigravity">Antigravity</button>
+                <button class="seg-btn" type="button" role="tab" tabindex="0" aria-selected="true" data-agent-tab="claude">Claude</button>
+                <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-agent-tab="codex">Codex</button>
+                <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-agent-tab="copilot">Copilot</button>
+                <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-agent-tab="opencode">OpenCode</button>
+                <button class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" data-agent-tab="antigravity">Antigravity</button>
               </div>
 
               <div class="agent-stat-row">
@@ -774,12 +788,12 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
             </div>
           </article>
 
-          <!-- Card 3: Native IOKit Keep Awake -->
-          <article class="bento-card bento-card--4 liquid-glass liquid-glass--interactive">
+          <!-- Card 3: Native IOKit Keep Awake & Call Guard -->
+          <article class="bento-card bento-card--6 surface-card">
             <div>
-              <span class="bento-kicker">IOKit Keep Awake</span>
-              <h3>Hold the cup. Pick a timer.</h3>
-              <p>Prevents idle sleep like <code>caffeinate</code> with 8 automatic triggers and Control Center toggle.</p>
+              <span class="bento-kicker">IOKit Keep Awake &amp; Call Guard</span>
+              <h3>Hold the cup. Protect your calls.</h3>
+              <p>Prevents idle sleep like <code>caffeinate</code> with 8 triggers, Control Center toggle, and call-aware alert silencing.</p>
             </div>
             <div class="micro-demo">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
@@ -792,138 +806,105 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
                 <button class="dial-pill" type="button" aria-pressed="false" data-dial-dur="4h">4h</button>
                 <button class="dial-pill" type="button" aria-pressed="false" data-dial-dur="∞">∞</button>
               </div>
-            </div>
-          </article>
-
-          <!-- Card 4: Plain-English Alerts & Call Guard -->
-          <article class="bento-card bento-card--4 liquid-glass liquid-glass--interactive">
-            <div>
-              <span class="bento-kicker">Plain-English Alerts</span>
-              <h3>Rules written as sentences.</h3>
-              <p>Drag thresholds inline and let Call Guard mute non-critical alerts whenever your camera or mic is active.</p>
-            </div>
-            <div class="micro-demo">
-              <p class="alert-sentence">
-                Alert when <strong>CPU</strong> is above <span class="alert-capsule tabular" data-threshold-val>85%</span> for <strong>1 min</strong>.
-              </p>
-              <input class="glass-range" type="range" min="50" max="99" value="85" data-threshold-slider aria-label="CPU alert threshold percentage">
               <div class="callguard-row">
-                <span data-callguard-label>Call Guard active during calls</span>
+                <span data-callguard-label>Call Guard active during camera/mic calls</span>
                 <button class="mac-switch" type="button" role="switch" aria-checked="true" data-callguard-switch aria-label="Toggle Call Guard"></button>
               </div>
             </div>
           </article>
 
-          <!-- Card 5: 11 Modules, Nepali BS & CLI -->
-          <article class="bento-card bento-card--4 liquid-glass liquid-glass--interactive">
+          <!-- Card 4: Plain-English Alerts, Nepali BS & CLI -->
+          <article class="bento-card bento-card--6 surface-card">
             <div>
-              <span class="bento-kicker">Everything Built In</span>
-              <h3>11 monitors, Nepali BS &amp; CLI.</h3>
-              <p>Unified AD/BS calendar (2000–2099), Raycast extension, WidgetKit widgets, and zero-overhead JSON CLI.</p>
+              <span class="bento-kicker">Alerts, Nepali BS &amp; CLI</span>
+              <h3>Sentence rules, calendar &amp; scriptable JSON.</h3>
+              <p>Drag live threshold rules inline, convert AD ⇄ BS (2000–2099), or query <code>vibecheck status --json</code>.</p>
             </div>
             <div class="micro-demo">
+              <p class="alert-sentence">
+                Alert when <strong>CPU</strong> is above <span class="alert-capsule tabular" data-threshold-val>85%</span> for <strong>1 min</strong>.
+              </p>
+              <input class="glass-range" type="range" min="50" max="99" value="85" data-threshold-slider aria-label="CPU alert threshold percentage" style="margin-bottom: 14px;">
+
               <div class="seg-group" role="tablist" aria-label="Built-in extras" data-seg-group>
                 <span class="seg-indicator" aria-hidden="true"></span>
-                <button class="seg-btn" type="button" role="tab" aria-selected="true" data-extra-tab="modules">11 Modules</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-extra-tab="bs">Nepali BS</button>
-                <button class="seg-btn" type="button" role="tab" aria-selected="false" data-extra-tab="cli">CLI</button>
+                <button id="tab-extra-cli" class="seg-btn" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="panel-extra-cli" data-extra-tab="cli">CLI JSON</button>
+                <button id="tab-extra-bs" class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="panel-extra-bs" data-extra-tab="bs">Nepali BS</button>
+                <button id="tab-extra-modules" class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="panel-extra-modules" data-extra-tab="modules">${escapeHtml(String(moduleCount))} Modules</button>
               </div>
 
-              <div class="bs-panel" data-extra-panel="modules" style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
-                CPU · GPU · Memory · Network · Disk · Sensors · Battery · Agents · Weather · Date &amp; Time · To-do
+              <div id="panel-extra-cli" class="bs-panel" role="tabpanel" aria-labelledby="tab-extra-cli" data-extra-panel="cli" style="margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--text);">
+                $ vibecheck status --json <span style="color: var(--accent);">→ {"mood":"vibing","cpu":20}</span>
               </div>
-              <div class="bs-panel" data-extra-panel="bs" hidden style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+              <div id="panel-extra-bs" class="bs-panel" role="tabpanel" aria-labelledby="tab-extra-bs" data-extra-panel="bs" hidden style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
                 <strong style="color: var(--text);">३ कार्तिक २०८३</strong> ⇄ Tue, 20 Oct 2026 · Nepal holidays &amp; offline Panchanga sync
               </div>
-              <div class="bs-panel" data-extra-panel="cli" hidden style="margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--text);">
-                $ vibecheck status --json<br>
-                <span style="color: var(--accent);">{"mood":"vibing","cpu":20}</span>
+              <div id="panel-extra-modules" class="bs-panel" role="tabpanel" aria-labelledby="tab-extra-modules" data-extra-panel="modules" hidden style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+                CPU · GPU · Memory · Network · Disk · Sensors · Battery · Agents · Weather · Date &amp; Time · To-do
               </div>
             </div>
           </article>
         </div>
-
-        <!-- Quiet Auto-Synced README Index -->
-        <details class="readme-drawer liquid-glass">
-          <summary>
-            <span>Browse all ${escapeHtml(String(modules.length))} modules &amp; full feature index (synced from README.md)</span>
-            ${renderChevronSvg()}
-          </summary>
-          <div class="readme-drawer__body">
-            ${featureGroups
-              .map(
-                (group) => `<div class="readme-group">
-              <h4>${escapeHtml(group.title)}</h4>
-              <ul>
-                ${group.items
-                  .map(
-                    (item) => `<li><strong>${escapeHtml(item.lead)}</strong>${item.detail ? ` ${escapeHtml(item.detail)}` : ''}</li>`
-                  )
-                  .join('\n                ')}
-              </ul>
-            </div>`
-              )
-              .join('\n            ')}
-          </div>
-        </details>
       </div>
     </section>
 
-    <!-- 4. Performance & Open-Source Trust Strip + Live Release Strip -->
-    <section class="section reveal-on-scroll" style="padding-top: 16px;">
+    <!-- Engineering Specs + Release Link -->
+    <section class="section reveal-on-scroll" style="padding-top: 8px; padding-bottom: 36px;">
       <div class="container">
         <div class="trust-strip">
-          <div class="trust-cell liquid-glass">
-            <span class="trust-val">Native Swift</span>
-            <span class="trust-label">SwiftUI + AppKit, zero Electron</span>
+          <div class="trust-cell surface-card">
+            <span class="trust-val tabular">~3–4% CPU</span>
+            <span class="trust-label">Idle ring-only · pauses on lock</span>
           </div>
-          <div class="trust-cell liquid-glass">
+          <div class="trust-cell surface-card">
             <span class="trust-val">100% Local</span>
-            <span class="trust-label">No account, no cloud, zero telemetry</span>
+            <span class="trust-label">No account, cloud, or telemetry</span>
           </div>
-          <div class="trust-cell liquid-glass">
-            <span class="trust-val">GPL-3.0</span>
-            <span class="trust-label">Free &amp; open source forever</span>
+          <div class="trust-cell surface-card">
+            <span class="trust-val">Native Swift</span>
+            <span class="trust-label">SwiftUI + AppKit · GPL-3.0</span>
           </div>
-          <div class="trust-cell liquid-glass">
+          <div class="trust-cell surface-card">
             <span class="trust-val tabular">macOS ${escapeHtml(meta.minMacOS)}+</span>
             <span class="trust-label">Apple Silicon &amp; Universal</span>
           </div>
         </div>
 
-        <div class="release-strip liquid-glass">
+        <div class="release-strip surface-card">
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
-            <span class="release-tag">${escapeHtml(latestRelease.tagName)}</span>
-            <span style="font-weight: 600;">${escapeHtml(latestRelease.name || latestRelease.tagName)}</span>
-            <span style="color: var(--text-muted); font-size: 14px;">${escapeHtml(summarizeReleaseExcerpt(latestRelease.body))}</span>
+            <span class="release-tag">${escapeHtml(latestTag)}</span>
+            <span style="font-weight: 600;">${escapeHtml((latestRelease && latestRelease.name) || `VibeCheck ${meta.version}`)}</span>
+            ${latestRelease ? `<span style="color: var(--text-muted); font-size: 14px;">${escapeHtml(summarizeReleaseExcerpt(latestRelease.body))}</span>` : '<span style="color: var(--text-muted); font-size: 14px;">Current release build from Resources/Info.plist.</span>'}
           </div>
-          <a href="/changelog" style="font-size: 13.5px; font-weight: 600; color: var(--accent);">Read full changelog →</a>
+          <a href="/changelog" style="font-size: 13.5px; font-weight: 600; color: var(--accent);">Read changelog →</a>
         </div>
       </div>
     </section>
 
-    <!-- 5. Install & FAQ -->
+    <!-- Install & FAQ -->
     <section class="section reveal-on-scroll" id="install" style="padding-top: 12px;">
       <div class="container">
-        <div class="install-box liquid-glass">
+        <div class="install-box surface-card">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px;">
             <div>
               <h2 style="margin: 0 0 4px; font-family: var(--font-display); font-size: 26px; letter-spacing: -0.02em;">Install VibeCheck</h2>
-              <p style="margin: 0; font-size: 14.5px; color: var(--text-muted);">Terminal downloads aren’t quarantined by macOS, so VibeCheck opens immediately without extra Gatekeeper prompts.</p>
+              <p style="margin: 0; font-size: 14.5px; color: var(--text-muted);">
+                Terminal installs skip macOS quarantine (not Apple-notarized). First-time Homebrew users tap and trust once; returning users can run the 1-line cask install.
+              </p>
             </div>
             <a class="primary-cta" href="https://github.com/${escapeHtml(meta.repo)}/releases/latest" target="_blank" rel="noopener noreferrer">
-              Download v${escapeHtml(meta.version)} (.zip)
+              Releases (.zip)
             </a>
           </div>
 
           <div class="seg-group" role="tablist" aria-label="Install methods" data-seg-group>
             <span class="seg-indicator" aria-hidden="true"></span>
-            <button class="seg-btn" type="button" role="tab" aria-selected="true" data-install-tab="brew">Homebrew</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-install-tab="curl">curl Script</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-install-tab="update">Update &amp; Uninstall</button>
+            <button id="tab-install-brew" class="seg-btn" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="panel-install-brew" data-install-tab="brew">Homebrew</button>
+            <button id="tab-install-curl" class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="panel-install-curl" data-install-tab="curl">curl Script</button>
+            <button id="tab-install-update" class="seg-btn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="panel-install-update" data-install-tab="update">Update &amp; Uninstall</button>
           </div>
 
-          <div class="install-panel" data-install-panel="brew">
+          <div id="panel-install-brew" class="install-panel" role="tabpanel" aria-labelledby="tab-install-brew" data-install-panel="brew">
             <div class="code-block">
               <div class="code-block__head">
                 <span>Homebrew Cask (Recommended)</span>
@@ -933,7 +914,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
             </div>
           </div>
 
-          <div class="install-panel" data-install-panel="curl" hidden>
+          <div id="panel-install-curl" class="install-panel" role="tabpanel" aria-labelledby="tab-install-curl" data-install-panel="curl" hidden>
             <div class="code-block">
               <div class="code-block__head">
                 <span>SHA-256 verified installer</span>
@@ -943,7 +924,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
             </div>
           </div>
 
-          <div class="install-panel" data-install-panel="update" hidden>
+          <div id="panel-install-update" class="install-panel" role="tabpanel" aria-labelledby="tab-install-update" data-install-panel="update" hidden>
             <div class="code-block">
               <div class="code-block__head">
                 <span>Upgrade or uninstall</span>
@@ -955,17 +936,52 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
         </div>
 
         <div class="faq-list">
-          ${faqs
-            .map(
-              (faq) => `<details class="faq-item liquid-glass">
+          ${(Array.isArray(modules) && modules.length ? [] : []) /* unused */}
+          <details class="faq-item surface-card">
             <summary>
-              <span>${escapeHtml(faq.question)}</span>
+              <span>macOS says VibeCheck &quot;can't be opened&quot;</span>
               ${renderChevronSvg()}
             </summary>
-            <div class="faq-answer">${renderReleaseBodyHtml(faq.answer)}</div>
-          </details>`
-            )
-            .join('\n          ')}
+            <div class="faq-answer">
+              <p>VibeCheck is not notarized by Apple. Installing via Homebrew or <code>scripts/install.sh</code> avoids Gatekeeper quarantine. If you downloaded <code>VibeCheck.zip</code> in a browser, run <code>xattr -dr com.apple.quarantine /Applications/VibeCheck.app</code> or open <strong>System Settings › Privacy &amp; Security › Open Anyway</strong>.</p>
+            </div>
+          </details>
+          <details class="faq-item surface-card">
+            <summary>
+              <span>How much CPU and memory does VibeCheck use?</span>
+              ${renderChevronSvg()}
+            </summary>
+            <div class="faq-answer">
+              <p>Around 3–4% CPU and ~100 MB RAM while idle with multiple items—mostly macOS redrawing menu bar items per display. Using <strong>Just the vibe ring</strong> minimizes idle cost, and sampling pauses automatically while the display sleeps or screen locks.</p>
+            </div>
+          </details>
+          <details class="faq-item surface-card">
+            <summary>
+              <span>Does VibeCheck send my AI agent logs anywhere?</span>
+              ${renderChevronSvg()}
+            </summary>
+            <div class="faq-answer">
+              <p>No. Token counts and sessions are read strictly from local files on your Mac and never leave it. Read <a href="https://github.com/${escapeHtml(meta.repo)}/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">PRIVACY.md</a>.</p>
+            </div>
+          </details>
+          <details class="faq-item surface-card">
+            <summary>
+              <span>I can't see the ring in my menu bar</span>
+              ${renderChevronSvg()}
+            </summary>
+            <div class="faq-answer">
+              <p>macOS hides menu bar items when space runs out beside the camera notch. Re-open VibeCheck to open <strong>Settings › Menu Bar</strong>, then pick <strong>Just the vibe ring</strong> or enable <strong>Fit around the camera notch</strong>.</p>
+            </div>
+          </details>
+          <details class="faq-item surface-card">
+            <summary>
+              <span>Does Keep Awake work with the lid closed?</span>
+              ${renderChevronSvg()}
+            </summary>
+            <div class="faq-answer">
+              <p>No. Keep Awake prevents idle sleep using a native IOKit assertion (like <code>caffeinate</code>). Closing your MacBook lid still puts macOS to sleep.</p>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -985,7 +1001,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
 
   ${renderShotLightbox()}
 
-  ${renderCommandPaletteDialog({ meta })}
+  ${renderCommandPaletteDialog({ meta, activeRoute: '/' })}
 
   <script id="vc-gallery-data" type="application/json">${safeJsonForScript(galleryShots)}</script>
   <script src="/app.js" defer></script>
@@ -1012,7 +1028,7 @@ export function renderChangelogPage({ meta, starsCount, releases }) {
     repo: meta.repo,
   })}
 <body data-repo="${escapeHtml(meta.repo)}">
-  ${renderAmbientBackdrop()}
+  ${renderAmbientBackdrop(false)}
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="vc-live-status" class="sr-only" aria-live="polite"></div>
 
@@ -1030,7 +1046,7 @@ export function renderChangelogPage({ meta, starsCount, releases }) {
           <a class="primary-cta" href="https://github.com/${escapeHtml(meta.repo)}/releases/latest" target="_blank" rel="noopener noreferrer">
             Download Latest (v${escapeHtml(meta.version)})
           </a>
-          <a class="icon-glass-btn" style="min-height: 48px; padding: 0 18px; font-size: 14px;" href="https://github.com/${escapeHtml(meta.repo)}/releases" target="_blank" rel="noopener noreferrer">
+          <a class="shot-nav-btn" href="https://github.com/${escapeHtml(meta.repo)}/releases" target="_blank" rel="noopener noreferrer">
             GitHub Releases ↗
           </a>
         </div>
@@ -1047,16 +1063,16 @@ export function renderChangelogPage({ meta, starsCount, releases }) {
             <span class="changelog-date">${escapeHtml(formatReleaseDate(rel.publishedAt) || 'Published on GitHub')}</span>
           </div>
 
-          <div class="changelog-card liquid-glass">
+          <div class="changelog-card surface-card">
             <h2 style="margin: 0 0 14px; font-family: var(--font-display); font-size: 24px; letter-spacing: -0.02em;">
               ${escapeHtml(rel.name || rel.tagName)}
             </h2>
             <div class="changelog-body">
-              ${renderReleaseBodyHtml(rel.body)}
+              ${renderReleaseBodyHtml(rel.body, { headingOffset: 1, repo: meta.repo })}
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hairline);">
-              ${rel.zipUrl ? `<a class="icon-glass-btn" style="padding: 0 14px;" href="${escapeHtml(rel.zipUrl)}" target="_blank" rel="noopener noreferrer">Download VibeCheck.zip</a>` : ''}
-              <a class="icon-glass-btn" style="padding: 0 14px;" href="${escapeHtml(rel.htmlUrl || `https://github.com/${meta.repo}/releases`)}" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+              ${rel.zipUrl ? `<a class="shot-nav-btn" style="min-height: 36px;" href="${escapeHtml(rel.zipUrl)}" target="_blank" rel="noopener noreferrer">Download VibeCheck.zip</a>` : ''}
+              <a class="shot-nav-btn" style="min-height: 36px;" href="${escapeHtml(rel.htmlUrl || `https://github.com/${meta.repo}/releases`)}" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
             </div>
           </div>
         </article>`
@@ -1067,7 +1083,7 @@ export function renderChangelogPage({ meta, starsCount, releases }) {
   </main>
 
   ${renderFooter({ meta })}
-  ${renderCommandPaletteDialog({ meta })}
+  ${renderCommandPaletteDialog({ meta, activeRoute: '/changelog' })}
   <script src="/app.js" defer></script>
 </body>
 </html>`;
@@ -1078,7 +1094,10 @@ export function renderGuidePage({ meta, starsCount, modules }) {
   const totalChapters = GUIDE_CHAPTERS.length;
   const groupedToc = GUIDE_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => ({
     ...cat,
-    chapters: GUIDE_CHAPTERS.filter((ch) => ch.cat === cat.id),
+    chapters: GUIDE_CHAPTERS.filter((ch) => ch.cat === cat.id).map((ch) => ({
+      ...ch,
+      num: String(GUIDE_CHAPTERS.indexOf(ch) + 1).padStart(2, '0'),
+    })),
   }));
 
   return `${renderHead({
@@ -1088,7 +1107,7 @@ export function renderGuidePage({ meta, starsCount, modules }) {
     repo: meta.repo,
   })}
 <body data-repo="${escapeHtml(meta.repo)}">
-  ${renderAmbientBackdrop()}
+  ${renderAmbientBackdrop(false)}
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="vc-live-status" class="sr-only" aria-live="polite"></div>
 
@@ -1097,32 +1116,45 @@ export function renderGuidePage({ meta, starsCount, modules }) {
   <main id="main" data-guide-root>
     <section class="guide-hero">
       <div class="container">
-        <div class="eyebrow-pill liquid-glass reveal-hero" style="--stagger: 0">
+        <span class="hero-meta-line">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Complete Handbook · v${escapeHtml(meta.version)} · ${escapeHtml(String((modules && modules.length) || 11))} Modules · macOS ${escapeHtml(meta.minMacOS)}+</span>
-        </div>
+          <span>Complete Handbook</span>
+          <span aria-hidden="true">·</span>
+          <span>v${escapeHtml(meta.version)}</span>
+          <span aria-hidden="true">·</span>
+          <span>${escapeHtml(String((modules && modules.length) || 11))} Modules</span>
+          <span aria-hidden="true">·</span>
+          <span>macOS ${escapeHtml(meta.minMacOS)}+</span>
+        </span>
 
-        <h1 class="section-title reveal-hero" style="--stagger: 1; font-size: clamp(32px, 5vw, 54px); max-width: 780px;">
+        <h1 class="section-title" style="margin-top: 12px; font-size: clamp(30px, 4.6vw, 48px); max-width: 780px;">
           Step-by-step guide to every <span class="vc-gradient-text">feature &amp; option.</span>
         </h1>
-        <p class="section-desc reveal-hero" style="--stagger: 2; max-width: 640px;">
-          Follow clear walkthroughs for the Vibe Ring, Deck cockpit, 11 monitors, AI Agents &amp; Vibe Hooks, Nepali BS Calendar, Keep Awake, plain-English alerts, and CLI tools.
+        <p class="section-desc" style="max-width: 650px;">
+          Walkthroughs and Setting references for the Vibe Ring, Deck cockpit, system monitors, AI CLI telemetry, Nepali BS Calendar, Keep Awake, alerts, and CLI.
         </p>
 
-        <div class="guide-toolbar reveal-hero" style="--stagger: 3">
+        <div class="guide-quickref" aria-label="Quick CLI and hook reference">
+          <span class="guide-quickref__item"><code>vibecheck status --json</code></span>
+          <span class="guide-quickref__item"><code>vibecheck mood</code></span>
+          <span class="guide-quickref__item"><code>~/.config/vibecheck/hooks/</code></span>
+          <span class="guide-quickref__item"><kbd class="keycap">/</kbd> focus search</span>
+        </div>
+
+        <div class="guide-toolbar">
           <div class="guide-search-row">
-            <div class="guide-search-wrap liquid-glass">
+            <div class="guide-search-wrap">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-subtle); flex-shrink: 0;" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input class="guide-search-input" type="search" placeholder="Search any feature, Setting, shortcut, or CLI flag…" data-guide-search aria-label="Search feature guide">
+              <input class="guide-search-input" type="search" placeholder="Search any feature, Setting, shortcut, or CLI flag (press /)…" data-guide-search aria-label="Search feature guide">
               <button class="guide-search-clear" type="button" data-guide-clear hidden aria-label="Clear search">Clear</button>
             </div>
-            <span class="guide-count tabular" data-guide-count>Showing ${escapeHtml(String(totalChapters))} of ${escapeHtml(String(totalChapters))} chapters</span>
+            <span class="guide-count tabular" data-guide-count aria-live="polite">Showing ${escapeHtml(String(totalChapters))} of ${escapeHtml(String(totalChapters))} chapters</span>
           </div>
 
           <div class="seg-group" role="tablist" aria-label="Filter guide chapters" data-seg-group>
             <span class="seg-indicator" aria-hidden="true"></span>
             ${GUIDE_CATEGORIES.map(
-              (cat, idx) => `<button class="seg-btn" type="button" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-guide-filter="${escapeHtml(cat.id)}">${escapeHtml(cat.label)}</button>`
+              (cat, idx) => `<button class="seg-btn" type="button" role="tab" tabindex="${idx === 0 ? '0' : '-1'}" aria-selected="${idx === 0 ? 'true' : 'false'}" data-guide-filter="${escapeHtml(cat.id)}">${escapeHtml(cat.label)}</button>`
             ).join('\n            ')}
           </div>
         </div>
@@ -1130,62 +1162,66 @@ export function renderGuidePage({ meta, starsCount, modules }) {
     </section>
 
     <div class="container">
-      <details class="faq-item liquid-glass guide-toc-mobile">
+      <details class="faq-item surface-card guide-toc-mobile">
         <summary>
-          <span>Jump to any chapter (${escapeHtml(String(totalChapters))} chapters + Shortcuts)</span>
+          <span data-mobile-toc-summary>Jump to chapter (${escapeHtml(String(totalChapters))} chapters + Shortcuts)</span>
           ${renderChevronSvg()}
         </summary>
         <div class="faq-answer guide-toc-mobile__links">
           ${GUIDE_CHAPTERS.map(
-            (ch) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}">${escapeHtml(ch.title)}</a>`
+            (ch, idx) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}"><span class="guide-toc__num tabular">${escapeHtml(String(idx + 1).padStart(2, '0'))}</span><span>${escapeHtml(ch.title)}</span></a>`
           ).join('\n          ')}
-          <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all">Keyboard Shortcuts</a>
+          <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all"><span class="guide-toc__num tabular">⌘</span><span>Keyboard Shortcuts</span></a>
         </div>
       </details>
 
       <div class="guide-layout">
-        <aside class="guide-toc liquid-glass" aria-label="Guide chapters">
+        <aside class="guide-toc" aria-label="Guide chapters">
           ${groupedToc
             .map(
-              (group) => `<div class="guide-toc__group">
+              (group) => `<div class="guide-toc__group" data-toc-group>
             <span class="guide-toc__label">${escapeHtml(group.label)}</span>
             ${group.chapters
               .map(
-                (ch) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}">${escapeHtml(ch.title)}</a>`
+                (ch) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}"><span class="guide-toc__num tabular">${escapeHtml(ch.num)}</span><span>${escapeHtml(ch.title)}</span></a>`
               )
               .join('\n            ')}
           </div>`
             )
             .join('\n          ')}
-          <div class="guide-toc__group">
+          <div class="guide-toc__group" data-toc-group>
             <span class="guide-toc__label">Reference</span>
-            <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all">Keyboard Shortcuts</a>
+            <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all"><span class="guide-toc__num tabular">⌘</span><span>Keyboard Shortcuts</span></a>
           </div>
         </aside>
 
         <div class="guide-content">
-          <div class="guide-empty liquid-glass" data-guide-empty hidden>
-            <h3>No matching chapters found</h3>
-            <p>Try a broader keyword such as <code>notch</code>, <code>claude</code>, <code>nepali</code>, <code>battery</code>, or reset your active filters.</p>
+          <div class="guide-empty surface-card" data-guide-empty hidden>
+            <h2>No matching chapters found</h2>
+            <p>Try a broader keyword such as <code>notch</code>, <code>claude</code>, <code>--json</code>, <code>nepali</code>, or reset your active filters.</p>
             <button class="primary-cta" type="button" data-guide-reset>Reset search &amp; filters</button>
           </div>
 
           ${GUIDE_CHAPTERS.map((ch) => {
-            const searchHaystack = `${ch.title} ${ch.summary} ${ch.settingsPath} ${ch.keywords} ${ch.steps.map((s) => `${s.title} ${s.detail}`).join(' ')} ${ch.options.map((o) => `${o.name} ${o.path} ${o.detail}`).join(' ')}`.toLowerCase();
-            return `<article class="guide-chapter liquid-glass" id="${escapeHtml(ch.id)}" data-guide-chapter data-guide-cat="${escapeHtml(ch.cat)}" data-guide-searchtext="${escapeHtml(searchHaystack)}">
+            const searchHaystack = `${ch.title} ${ch.summary} ${ch.settingsPath} ${ch.shortcut || ''} ${ch.keywords} ${ch.tip || ''} ${ch.steps.map((s) => `${s.title} ${s.detail} ${s.code || ''} ${s.codeLabel || ''}`).join(' ')} ${ch.options.map((o) => `${o.name} ${o.path} ${o.detail}`).join(' ')}`.toLowerCase();
+            return `<article class="guide-chapter surface-card" id="${escapeHtml(ch.id)}" data-guide-chapter data-guide-cat="${escapeHtml(ch.cat)}" data-guide-searchtext="${escapeHtml(searchHaystack)}">
             <header class="guide-chapter__head">
               <div>
                 <div class="guide-chapter__kicker-row">
-                  <span class="eco-tile__badge" style="color: ${escapeHtml(ch.color)}">${escapeHtml(ch.badge)}</span>
+                  <span class="eco-tile__badge badge-${escapeHtml(ch.badgeTone)}">${escapeHtml(ch.badge)}</span>
                   <span class="section-eyebrow" style="margin: 0;">${escapeHtml(ch.kicker)}</span>
                 </div>
-                <h2 class="guide-chapter__title">${escapeHtml(ch.title)}</h2>
+                <div class="guide-chapter__title-row">
+                  <h2 class="guide-chapter__title">${escapeHtml(ch.title)}</h2>
+                  <button class="guide-anchor-btn" type="button" data-copy-anchor="#${escapeHtml(ch.id)}" aria-label="Copy direct link to ${escapeHtml(ch.title)}" title="Copy link to section">#</button>
+                </div>
                 <p class="guide-chapter__summary">${escapeHtml(ch.summary)}</p>
               </div>
-              <div class="guide-meta-pills">
-                <span class="guide-path-pill">${escapeHtml(categoryLabels[ch.cat] || ch.cat)}</span>
-                <span class="guide-path-pill">${escapeHtml(ch.settingsPath)}</span>
-                ${ch.shortcut ? `<kbd class="keycap">${escapeHtml(ch.shortcut)}</kbd>` : ''}
+              <div class="guide-meta-line">
+                <span>${escapeHtml(categoryLabels[ch.cat] || ch.cat)}</span>
+                <span aria-hidden="true">·</span>
+                <span>${escapeHtml(ch.settingsPath)}</span>
+                ${ch.shortcut ? `<span aria-hidden="true">·</span><kbd class="keycap">${escapeHtml(ch.shortcut)}</kbd>` : ''}
               </div>
             </header>
 
@@ -1214,11 +1250,11 @@ export function renderGuidePage({ meta, starsCount, modules }) {
               <ol class="guide-steps">
                 ${ch.steps
                   .map(
-                    (step, idx) => `<li class="guide-step">
+                    (step, idx) => `<li class="guide-step" data-guide-item data-item-text="${escapeHtml(`${step.title} ${step.detail} ${step.code || ''}`.toLowerCase())}">
                   <span class="guide-step__num tabular" aria-hidden="true">${escapeHtml(String(idx + 1).padStart(2, '0'))}</span>
                   <div class="guide-step__body">
-                    <h4 class="guide-step__title">${escapeHtml(step.title)}</h4>
-                    <p class="guide-step__detail">${renderInlineMarkdown(step.detail)}</p>
+                    <h4 class="guide-step__title" data-hl>${escapeHtml(step.title)}</h4>
+                    <p class="guide-step__detail">${renderInlineMarkdown(step.detail, meta.repo)}</p>
                     ${
                       step.code
                         ? `<div class="code-block">
@@ -1242,12 +1278,12 @@ export function renderGuidePage({ meta, starsCount, modules }) {
               <div class="guide-options">
                 ${ch.options
                   .map(
-                    (opt) => `<div class="guide-option-card">
+                    (opt) => `<div id="opt-${escapeHtml(slugify(opt.name))}" class="guide-option-card" data-guide-item data-item-text="${escapeHtml(`${opt.name} ${opt.path} ${opt.detail}`.toLowerCase())}">
                   <div class="guide-option-card__top">
-                    <strong class="guide-option-card__name">${escapeHtml(opt.name)}</strong>
+                    <strong class="guide-option-card__name" data-hl>${escapeHtml(opt.name)}</strong>
                     <span class="guide-option-card__path">${escapeHtml(opt.path)}</span>
                   </div>
-                  <p class="guide-option-card__detail">${renderInlineMarkdown(opt.detail)}</p>
+                  <p class="guide-option-card__detail">${renderInlineMarkdown(opt.detail, meta.repo)}</p>
                 </div>`
                   )
                   .join('\n                ')}
@@ -1257,25 +1293,28 @@ export function renderGuidePage({ meta, starsCount, modules }) {
             ${
               ch.tip
                 ? `<div class="guide-tip">
-              <strong>Tip:</strong> <span>${renderInlineMarkdown(ch.tip)}</span>
+              <strong>Tip:</strong> <span>${renderInlineMarkdown(ch.tip, meta.repo)}</span>
             </div>`
                 : ''
             }
           </article>`;
           }).join('\n\n          ')}
 
-          <article class="guide-chapter liquid-glass" id="shortcuts" data-guide-shortcuts>
+          <article class="guide-chapter surface-card" id="shortcuts" data-guide-shortcuts>
             <header class="guide-chapter__head">
               <div>
                 <div class="guide-chapter__kicker-row">
-                  <span class="eco-tile__badge" style="color: #8B6CFF">⌘</span>
+                  <span class="eco-tile__badge badge-violet">⌘</span>
                   <span class="section-eyebrow" style="margin: 0;">Reference</span>
                 </div>
-                <h2 class="guide-chapter__title">Keyboard Shortcuts Reference</h2>
+                <div class="guide-chapter__title-row">
+                  <h2 class="guide-chapter__title">Keyboard Shortcuts Reference</h2>
+                  <button class="guide-anchor-btn" type="button" data-copy-anchor="#shortcuts" aria-label="Copy link to Keyboard Shortcuts" title="Copy link to section">#</button>
+                </div>
                 <p class="guide-chapter__summary">Global, Deck, and Settings keyboard shortcuts built into VibeCheck.</p>
               </div>
-              <div class="guide-meta-pills">
-                <span class="guide-path-pill">Settings › Shortcuts</span>
+              <div class="guide-meta-line">
+                <span>Settings › Shortcuts</span>
               </div>
             </header>
 
@@ -1292,7 +1331,7 @@ export function renderGuidePage({ meta, starsCount, modules }) {
                   ${KEYBOARD_SHORTCUTS.map(
                     (sc) => `<tr>
                     <td><kbd class="keycap">${escapeHtml(sc.keys)}</kbd></td>
-                    <td><span class="guide-path-pill">${escapeHtml(sc.where)}</span></td>
+                    <td style="font-family: var(--font-mono); font-size: 12px; color: var(--text-subtle);">${escapeHtml(sc.where)}</td>
                     <td>${escapeHtml(sc.does)}</td>
                   </tr>`
                   ).join('\n                  ')}
@@ -1311,7 +1350,7 @@ export function renderGuidePage({ meta, starsCount, modules }) {
 
   ${renderFooter({ meta })}
   ${renderShotLightbox()}
-  ${renderCommandPaletteDialog({ meta })}
+  ${renderCommandPaletteDialog({ meta, activeRoute: '/guide' })}
   <script src="/app.js" defer></script>
 </body>
 </html>`;
