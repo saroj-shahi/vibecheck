@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderHomePage, renderChangelogPage, renderGuidePage } from '../src/templates.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(websiteDir, '..');
-const distDir = path.join(websiteDir, 'dist');
-const assetsDir = path.join(distDir, 'assets');
+const publicDir = path.join(websiteDir, 'public');
+const assetsDir = path.join(publicDir, 'assets');
+const generatedDir = path.join(websiteDir, 'src', 'generated');
 
 function decodeHtmlEntities(str) {
   return String(str ?? '')
@@ -83,30 +83,104 @@ function parseFeatureGroups(readme) {
 }
 
 const MODULE_META = {
-  cpu: { id: 'cpu', shortTag: 'Cores & Replay', accent: '#36B6F2', image: '/assets/cpu.png', alt: 'VibeCheck CPU module with P/E core bars and Vibe Replay timeline' },
-  gpu: { id: 'gpu', shortTag: 'Apple Silicon', accent: '#3DE0B5', image: '/assets/gpu.png', alt: 'VibeCheck GPU module with utilization and wattage' },
-  memory: { id: 'memory', shortTag: 'Pressure & Swap', accent: '#36B6F2', image: '/assets/memory.png', alt: 'VibeCheck Memory module with pressure breakdown and hourly growth' },
-  network: { id: 'network', shortTag: 'Ports & Dev Stop', accent: '#3DE0B5', image: '/assets/network.png', alt: 'VibeCheck Network module with per-app traffic and listening ports' },
-  disk: { id: 'disk', shortTag: 'I/O & Volumes', accent: '#AEB4D6', image: '/assets/deck.png', alt: 'VibeCheck Deck overview including Disk monitoring' },
-  sensors: { id: 'sensors', shortTag: 'Temps & Watts', accent: '#FFC542', image: '/assets/sensors.png', alt: 'VibeCheck Sensors module showing SoC, SSD, battery temperatures and fan RPM' },
-  battery: { id: 'battery', shortTag: '90-Day Health', accent: '#3DE0B5', image: '/assets/battery.png', alt: 'VibeCheck Battery module with charge history and energy leaderboard' },
-  agents: { id: 'agents', shortTag: '5 Local CLIs', accent: '#8B6CFF', image: '/assets/agents.png', alt: 'VibeCheck Agents module with token pace and limit run-out forecasts' },
-  weather: { id: 'weather', shortTag: 'Open-Meteo', accent: '#36B6F2', image: '/assets/deck.png', alt: 'VibeCheck Weather tile in the Deck' },
-  'date-time': { id: 'date-time', shortTag: 'AD + Nepali BS', accent: '#8B6CFF', image: '/assets/nepali-calendar.png', alt: 'VibeCheck Date & Time unified AD and Nepali BS calendar' },
-  'to-do': { id: 'to-do', shortTag: 'Reminders Sync', accent: '#FFC542', image: '/assets/deck.png', alt: 'VibeCheck To-do synced with Apple Reminders' },
+  cpu: {
+    id: 'cpu',
+    shortTag: 'Cores & Replay',
+    accent: '#36B6F2',
+    image: '/assets/cpu.png',
+    alt: 'VibeCheck CPU module with P/E core bars and Vibe Replay timeline',
+  },
+  gpu: {
+    id: 'gpu',
+    shortTag: 'Apple Silicon',
+    accent: '#3DE0B5',
+    image: '/assets/gpu.png',
+    alt: 'VibeCheck GPU module with utilization and wattage',
+  },
+  memory: {
+    id: 'memory',
+    shortTag: 'Pressure & Swap',
+    accent: '#36B6F2',
+    image: '/assets/memory.png',
+    alt: 'VibeCheck Memory module with pressure breakdown and hourly growth',
+  },
+  network: {
+    id: 'network',
+    shortTag: 'Ports & Dev Stop',
+    accent: '#3DE0B5',
+    image: '/assets/network.png',
+    alt: 'VibeCheck Network module with per-app traffic and listening ports',
+  },
+  disk: {
+    id: 'disk',
+    shortTag: 'I/O & Volumes',
+    accent: '#AEB4D6',
+    image: '/assets/deck.png',
+    alt: 'VibeCheck Deck overview including Disk monitoring',
+  },
+  sensors: {
+    id: 'sensors',
+    shortTag: 'Temps & Watts',
+    accent: '#FFC542',
+    image: '/assets/sensors.png',
+    alt: 'VibeCheck Sensors module showing SoC, SSD, battery temperatures and fan RPM',
+  },
+  battery: {
+    id: 'battery',
+    shortTag: '90-Day Health',
+    accent: '#3DE0B5',
+    image: '/assets/battery.png',
+    alt: 'VibeCheck Battery module with charge history and energy leaderboard',
+  },
+  agents: {
+    id: 'agents',
+    shortTag: '5 Local CLIs',
+    accent: '#8B6CFF',
+    image: '/assets/agents.png',
+    alt: 'VibeCheck Agents module with token pace and limit run-out forecasts',
+  },
+  weather: {
+    id: 'weather',
+    shortTag: 'Open-Meteo',
+    accent: '#36B6F2',
+    image: '/assets/deck.png',
+    alt: 'VibeCheck Weather tile in the Deck',
+  },
+  'date-time': {
+    id: 'date-time',
+    shortTag: 'AD + Nepali BS',
+    accent: '#8B6CFF',
+    image: '/assets/nepali-calendar.png',
+    alt: 'VibeCheck Date & Time unified AD and Nepali BS calendar',
+  },
+  'to-do': {
+    id: 'to-do',
+    shortTag: 'Reminders Sync',
+    accent: '#FFC542',
+    image: '/assets/deck.png',
+    alt: 'VibeCheck To-do synced with Apple Reminders',
+  },
 };
 
 function parseModules(readme) {
-  const tableMatch = /\| Module \| Menu bar \| Detail view \|[\r\n]+\|---\|---\|---\|([\s\S]*?)(?:\n\n|\r\n\r\n)/i.exec(readme);
+  const tableMatch = /\| Module \| Menu bar \| Detail view \|[\r\n]+\|---\|---\|---\|([\s\S]*?)(?:\n\n|\r\n\r\n)/i.exec(
+    readme
+  );
   if (!tableMatch) return [];
   const rows = tableMatch[1].trim().split(/\r?\n/);
   const modules = [];
 
   for (const row of rows) {
-    const parts = row.split('|').map((s) => s.trim()).filter(Boolean);
+    const parts = row
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (parts.length < 3) continue;
     const name = stripTagsAndMarkdown(parts[0]);
-    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const key = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
     const meta = MODULE_META[key] ?? {
       id: key,
       shortTag: 'Module',
@@ -141,6 +215,8 @@ function copyAssets() {
     ['branding/png/icon-128.png', 'icon-128.png'],
     ['branding/png/social-card.png', 'social-card.png'],
     ['branding/svg/mark-on-dark.svg', 'mark-on-dark.svg'],
+    ['branding/svg/mark-on-light.svg', 'mark-on-light.svg'],
+    ['branding/svg/mark-mono.svg', 'mark-mono.svg'],
     ['docs/screenshots/deck.png', 'deck.png'],
     ['docs/screenshots/cpu.png', 'cpu.png'],
     ['docs/screenshots/agents.png', 'agents.png'],
@@ -166,7 +242,7 @@ function copyAssets() {
     const src = path.join(repoRoot, relSrc);
     const dst = path.join(assetsDir, destName);
     if (!fs.existsSync(src)) {
-      console.warn(`[build] Warning: asset not found: ${relSrc}`);
+      console.warn(`[sync-data] Warning: asset not found: ${relSrc}`);
       continue;
     }
     fs.copyFileSync(src, dst);
@@ -234,48 +310,31 @@ async function main() {
   const modules = parseModules(readme);
   const faqs = parseFaqs(readme);
 
-  fs.mkdirSync(distDir, { recursive: true });
-  const copiedAssets = copyAssets();
+  fs.mkdirSync(publicDir, { recursive: true });
+  fs.mkdirSync(generatedDir, { recursive: true });
 
+  const copiedAssets = copyAssets();
   const { starsCount, releases } = await fetchGitHubData(meta.repo);
 
-  const homeHtml = renderHomePage({
+  const siteData = {
     meta,
     starsCount,
     releases,
     featureGroups,
     modules,
     faqs,
-  });
-  const changelogHtml = renderChangelogPage({
-    meta,
-    starsCount,
-    releases,
-  });
-  const guideHtml = renderGuidePage({
-    meta,
-    starsCount,
-    modules,
-  });
+  };
 
-  fs.writeFileSync(path.join(distDir, 'index.html'), homeHtml, 'utf8');
-  fs.mkdirSync(path.join(distDir, 'changelog'), { recursive: true });
-  fs.writeFileSync(path.join(distDir, 'changelog', 'index.html'), changelogHtml, 'utf8');
-  fs.mkdirSync(path.join(distDir, 'guide'), { recursive: true });
-  fs.writeFileSync(path.join(distDir, 'guide', 'index.html'), guideHtml, 'utf8');
-
-  fs.copyFileSync(path.join(websiteDir, 'src', 'styles.css'), path.join(distDir, 'styles.css'));
-  fs.copyFileSync(path.join(websiteDir, 'src', 'app.js'), path.join(distDir, 'app.js'));
-
-  fs.writeFileSync(path.join(distDir, 'meta.json'), JSON.stringify({ ...meta, starsCount }, null, 2), 'utf8');
-  fs.writeFileSync(path.join(distDir, 'releases.json'), JSON.stringify(releases, null, 2), 'utf8');
+  fs.writeFileSync(path.join(generatedDir, 'site-data.json'), JSON.stringify(siteData, null, 2), 'utf8');
+  fs.writeFileSync(path.join(publicDir, 'meta.json'), JSON.stringify({ ...meta, starsCount }, null, 2), 'utf8');
+  fs.writeFileSync(path.join(publicDir, 'releases.json'), JSON.stringify(releases, null, 2), 'utf8');
 
   console.log(
-    `[build] Built VibeCheck website v${meta.version} (${modules.length} modules, ${featureGroups.length} feature groups, ${faqs.length} FAQs, ${copiedAssets} assets, ${releases.length} GitHub releases)`
+    `[sync-data] Synced VibeCheck v${meta.version} (${modules.length} modules, ${featureGroups.length} feature groups, ${faqs.length} FAQs, ${copiedAssets} assets, ${releases.length} GitHub releases)`
   );
 }
 
 main().catch((err) => {
-  console.error('[build] Failed:', err);
+  console.error('[sync-data] Failed:', err);
   process.exit(1);
 });

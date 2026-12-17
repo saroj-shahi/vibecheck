@@ -1,12 +1,29 @@
 {
   "name": "vibecheck-website",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Marketing site and auto-updating changelog for VibeCheck (macOS menu bar monitor)",
+  "description": "Apple Liquid Glass marketing site, interactive guide, and auto-updating changelog for VibeCheck (macOS menu bar monitor)",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/dev.mjs",
-    "check": "node --check scripts/build.mjs scripts/dev.mjs src/app.js src/templates.mjs src/guide-data.mjs"
+    "sync": "node scripts/sync-data.mjs",
+    "dev": "node scripts/sync-data.mjs && vite --host 127.0.0.1 --port 4321",
+    "build": "node scripts/sync-data.mjs && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4321",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "framer-motion": "^12.23.24",
+    "lucide-react": "^0.554.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.17",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.1",
+    "tailwindcss": "^4.1.17",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2"
   }
 }

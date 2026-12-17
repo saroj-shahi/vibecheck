@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VibeCheck — Mac health in one ring</title>
+    <meta
+      name="description"
+      content="Is your Mac vibing or cooked? One monochrome ring sits quietly in your macOS menu bar—click for a plain-English verdict, 11 live modules, AI agent tracking, and one-click fixes."
+    />
+    <meta name="theme-color" content="#07080D" />
+    <link rel="icon" type="image/png" href="/assets/icon-128.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-512.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="VibeCheck — Mac health in one ring" />
+    <meta
+      property="og:description"
+      content="One monochrome ring in your macOS menu bar. Plain-English verdicts, 11 native modules, local AI agent tracking, and one-click fixes."
+    />
+    <meta property="og:image" content="https://vibecheck-mac.vercel.app/assets/social-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="VibeCheck — Mac health in one ring" />
+    <meta
+      name="twitter:description"
+      content="One monochrome ring in your macOS menu bar. Plain-English verdicts, 11 native modules, and one-click fixes."
+    />
+    <meta name="twitter:image" content="https://vibecheck-mac.vercel.app/assets/social-card.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('vibecheck-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+          document.documentElement.classList.toggle('light', theme === 'light');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

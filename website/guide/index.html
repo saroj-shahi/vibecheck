@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guide — VibeCheck Documentation</title>
+    <meta
+      name="description"
+      content="Complete documentation for VibeCheck on macOS: installation, the Deck, 11 native monitors, AI agent hooks, Nepali BS calendar, CLI, and keyboard shortcuts."
+    />
+    <meta name="theme-color" content="#07080D" />
+    <link rel="icon" type="image/png" href="/assets/icon-128.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-512.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="The VibeCheck Guide — Documentation" />
+    <meta
+      property="og:description"
+      content="Setup, shortcuts, 11 native modules, AI coding agent telemetry, and automation CLI for VibeCheck on macOS."
+    />
+    <meta property="og:image" content="https://vibecheck-mac.vercel.app/assets/social-card.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('vibecheck-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+          document.documentElement.classList.toggle('light', theme === 'light');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

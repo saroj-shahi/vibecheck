@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Changelog — VibeCheck Releases</title>
+    <meta
+      name="description"
+      content="Auto-updating release history and download links for VibeCheck on macOS."
+    />
+    <meta name="theme-color" content="#07080D" />
+    <link rel="icon" type="image/png" href="/assets/icon-128.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-512.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Changelog — VibeCheck Releases" />
+    <meta
+      property="og:description"
+      content="Every release, enhancement, and bug fix shipped for VibeCheck on macOS."
+    />
+    <meta property="og:image" content="https://vibecheck-mac.vercel.app/assets/social-card.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('vibecheck-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+          document.documentElement.classList.toggle('light', theme === 'light');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

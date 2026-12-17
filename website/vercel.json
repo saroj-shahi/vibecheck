@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "echo 'No dependencies to install'",
-  "buildCommand": "node scripts/build.mjs",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "headers": [
@@ -13,6 +12,16 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/guide/(.*)",
+      "destination": "/guide/index.html"
+    },
+    {
+      "source": "/changelog/(.*)",
+      "destination": "/changelog/index.html"
     }
   ]
 }
