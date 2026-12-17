@@ -17,6 +17,7 @@
   </a>
   <br>
   <sub>Free and open source (GPL-3.0) · macOS 14 Sonoma or later ·
+  <a href="https://vibecheck-mac.vercel.app/">website</a> ·
   <a href="https://github.com/saroj-shahi/vibecheck/releases/latest">release notes</a></sub>
 </p>
 

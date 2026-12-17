@@ -1,6 +1,8 @@
 # VibeCheck Website
 
-Zero-dependency pure HTML + CSS landing page and auto-updating `/changelog` for VibeCheck, designed in the **Machined Hardware & Liquid Glass** direction and built for Vercel.
+Live at **https://vibecheck-mac.vercel.app/** (changelog at **https://vibecheck-mac.vercel.app/changelog**).
+
+Zero-dependency pure HTML + CSS landing page and auto-updating `/changelog` for VibeCheck, combining Apple Liquid Glass materiality with Raycast-style obsidian precision and built for Vercel.
 
 ## Local Development
 

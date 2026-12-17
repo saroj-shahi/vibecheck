@@ -159,7 +159,12 @@ function renderChevronSvg() {
   return `<svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
 }
 
+const SITE_URL = 'https://vibecheck-mac.vercel.app';
+
 function renderHead({ title, description, canonicalPath, repo }) {
+  const canonicalUrl = canonicalPath === '/' ? `${SITE_URL}/` : `${SITE_URL}${canonicalPath}`;
+  const socialImageUrl = `${SITE_URL}/assets/social-card.png`;
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -167,17 +172,19 @@ function renderHead({ title, description, canonicalPath, repo }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="theme-color" content="#05060B">
+  <meta name="theme-color" content="#07080A">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <link rel="icon" href="/assets/mark-on-dark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icon-128.png">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
-  <meta property="og:image" content="/assets/social-card.png">
+  <meta property="og:image" content="${escapeHtml(socialImageUrl)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="/assets/social-card.png">
+  <meta name="twitter:image" content="${escapeHtml(socialImageUrl)}">
   <meta name="vc-repo" content="${escapeHtml(repo)}">
   <meta name="vc-path" content="${escapeHtml(canonicalPath)}">
   <script>(function(){try{var p=new URLSearchParams(location.search).get('theme');var t=(p==='light'||p==='dark')?p:localStorage.getItem('vc-theme');if(t==='light'){document.documentElement.dataset.theme='light';}else if(p==='dark'){delete document.documentElement.dataset.theme;}}catch(e){}})();</script>
