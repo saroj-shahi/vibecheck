@@ -47,10 +47,20 @@
   --glass-bg-hover: #1A1E28;
   --nav-bg: rgba(11, 13, 20, 0.82);
 
-  --glass-inset-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
-  --glass-shadow: 0 0 0 0 transparent;
-  --glass-shadow-hover: 0 0 0 0 transparent;
-  --glass-shadow-pill: 0 0 0 0 transparent;
+  /* Depth: lit from above, neutral shadows only */
+  --surface-gradient: linear-gradient(180deg, #161A25 0%, #11141C 100%);
+  --surface-gradient-raised: linear-gradient(180deg, #1D2230 0%, #161A24 100%);
+  --glass-inset-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  --glass-shadow-hover: 0 1px 1px rgba(0, 0, 0, 0.35), 0 24px 48px -18px rgba(0, 0, 0, 0.8);
+  --glass-shadow-pill: 0 1px 1px rgba(0, 0, 0, 0.3), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --canvas-light: radial-gradient(70% 50% at 50% 0%, rgba(238, 240, 245, 0.06) 0%, rgba(238, 240, 245, 0) 70%);
+
+  --ring-groove: #1B2030;
+  --ring-groove-edge: #0A0C12;
+  --ring-rim: rgba(255, 255, 255, 0.07);
+  --ring-shadow: 0.55;
+  --ring-notch: #0B0D14;
 
   --hairline: rgba(238, 240, 245, 0.08);
   --hairline-strong: rgba(238, 240, 245, 0.14);
@@ -85,10 +95,19 @@
   --glass-bg-hover: #ECEFF4;
   --nav-bg: rgba(245, 247, 250, 0.85);
 
-  --glass-inset-top: 0 0 0 0 transparent;
-  --glass-shadow: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --glass-shadow-hover: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --glass-shadow-pill: 0 1px 2px rgba(17, 24, 39, 0.05);
+  --surface-gradient: linear-gradient(180deg, #FFFFFF 0%, #FAFBFC 100%);
+  --surface-gradient-raised: linear-gradient(180deg, #FFFFFF 0%, #F1F3F7 100%);
+  --glass-inset-top: inset 0 1px 0 0 rgba(255, 255, 255, 1);
+  --glass-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 12px 32px -12px rgba(17, 24, 39, 0.12);
+  --glass-shadow-hover: 0 1px 2px rgba(17, 24, 39, 0.06), 0 18px 40px -14px rgba(17, 24, 39, 0.16);
+  --glass-shadow-pill: 0 1px 2px rgba(17, 24, 39, 0.06), 0 6px 16px -8px rgba(17, 24, 39, 0.12);
+  --canvas-light: radial-gradient(70% 50% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 70%);
+
+  --ring-groove: #E6E9EF;
+  --ring-groove-edge: #C9CED8;
+  --ring-rim: rgba(255, 255, 255, 0.9);
+  --ring-shadow: 0.22;
+  --ring-notch: #4B5563;
 
   --hairline: rgba(17, 24, 39, 0.08);
   --hairline-strong: rgba(17, 24, 39, 0.16);
@@ -110,6 +129,9 @@
     margin: 0;
     min-height: 100dvh;
     background-color: var(--bg-canvas);
+    background-image: var(--canvas-light);
+    background-repeat: no-repeat;
+    background-size: 100% 900px;
     color: var(--text-primary);
     overflow-x: clip;
     transition: background-color 240ms ease, color 240ms ease;
@@ -138,32 +160,34 @@
 /* Surfaces: a solid step from the canvas plus a hairline. No glass, no glow. */
 .liquid-glass {
   position: relative;
-  background: var(--glass-bg);
+  background: var(--surface-gradient);
   border: 1px solid var(--hairline);
   box-shadow: var(--glass-inset-top), var(--glass-shadow);
   transition:
-    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .liquid-glass--panel {
-  background: var(--glass-bg-panel);
+  background: var(--surface-gradient);
   border-radius: 20px;
 }
 
 .liquid-glass--card {
-  background: var(--glass-bg-card);
+  background: var(--surface-gradient);
   border-radius: 16px;
 }
 
 .liquid-glass--popover {
   background: var(--glass-bg-popover);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
   border-radius: 16px;
 }
 
 .liquid-glass--pill {
-  background: var(--glass-bg-pill);
+  background: var(--surface-gradient-raised);
   border-radius: 9999px;
   box-shadow: var(--glass-inset-top), var(--glass-shadow-pill);
 }
@@ -176,8 +200,9 @@ nav.liquid-glass {
 }
 
 .liquid-glass-interactive:hover {
-  background: var(--glass-bg-hover);
+  background: var(--surface-gradient-raised);
   border-color: var(--hairline-strong);
+  box-shadow: var(--glass-inset-top), var(--glass-shadow-hover);
 }
 
 .liquid-glass-interactive:active {
@@ -195,16 +220,20 @@ nav.liquid-glass {
 
 /* Primary action: the brand mint, no glow */
 .btn-primary-mint {
-  background: #3DE0B5;
+  background: linear-gradient(180deg, #5AE8C3 0%, #34D6AB 100%);
   color: #041914;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 20px -10px rgba(0, 0, 0, 0.6);
   transition:
-    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-primary-mint:hover {
-  background: #5CE7C2;
+  background: linear-gradient(180deg, #6EEDCC 0%, #42DDB3 100%);
 }
 
 .btn-primary-mint:active {
@@ -212,13 +241,16 @@ nav.liquid-glass {
 }
 
 [data-theme="light"] .btn-primary-mint {
-  background: #111827;
+  background: linear-gradient(180deg, #2A3242 0%, #111827 100%);
   color: #F5F7FA;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 2px rgba(17, 24, 39, 0.2),
+    0 8px 20px -10px rgba(17, 24, 39, 0.45);
 }
 
 [data-theme="light"] .btn-primary-mint:hover {
-  background: #1F2937;
+  background: linear-gradient(180deg, #333C4E 0%, #1A2232 100%);
 }
 
 /* The big ring's arc length and colour tween between states */

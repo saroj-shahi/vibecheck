@@ -357,12 +357,28 @@ function MenuBarVibeRing({
   );
 }
 
-export function MacMenuBarDemo() {
+export interface MacMenuBarDemoProps {
+  /** When given, the demo follows this state instead of its own */
+  state?: DemoVibeState;
+  onStateChange?: (state: DemoVibeState) => void;
+  /** Hide the built-in Vibing / Mid / Cooked switch when something else controls the state */
+  hideStateSwitcher?: boolean;
+}
+
+export function MacMenuBarDemo({ state, onStateChange, hideStateSwitcher = false }: MacMenuBarDemoProps = {}) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const popoverId = useId();
 
-  const [vibeState, setVibeState] = useState<DemoVibeState>('vibing');
+  const [internalState, setInternalState] = useState<DemoVibeState>('vibing');
+  const vibeState = state ?? internalState;
+  const setVibeState = useCallback(
+    (next: DemoVibeState) => {
+      if (onStateChange) onStateChange(next);
+      if (state === undefined) setInternalState(next);
+    },
+    [onStateChange, state],
+  );
   const [popoverOpen, setPopoverOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<DeckModuleTab>('cpu');
   const [keepAwake, setKeepAwake] = useState(false);
@@ -417,7 +433,12 @@ export function MacMenuBarDemo() {
     setRecoveryNotice(null);
     setVibeState(next);
     setActiveTab(VIBE_SCENARIOS[next].defaultTab);
-  }, []);
+  }, [setVibeState]);
+
+  // Follow state changes that come from outside (the hero ring)
+  useEffect(() => {
+    setActiveTab(VIBE_SCENARIOS[vibeState].defaultTab);
+  }, [vibeState]);
 
   const handleFixCulprit = useCallback(() => {
     const fix = VIBE_SCENARIOS[vibeState].fixAction;
@@ -434,7 +455,7 @@ export function MacMenuBarDemo() {
     recoveryTimerRef.current = window.setTimeout(() => {
       setIsRecovering(false);
     }, 1800);
-  }, [vibeState]);
+  }, [vibeState, setVibeState]);
 
   const scenario = VIBE_SCENARIOS[vibeState];
   const currentModule = scenario.modules[activeTab];
@@ -456,6 +477,7 @@ export function MacMenuBarDemo() {
     <div className="w-full max-w-5xl mx-auto">
       {/* Interactive State Switcher Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 px-1">
+        {!hideStateSwitcher ? (
         <div
           role="tablist"
           aria-label="Simulate Mac health state"
@@ -494,6 +516,9 @@ export function MacMenuBarDemo() {
             );
           })}
         </div>
+        ) : (
+          <span />
+        )}
 
         <p className="text-xs text-[var(--text-tertiary)] flex items-center gap-1.5 select-none">
           <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
