@@ -58,17 +58,28 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Check website scripts
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install dependencies
         working-directory: website
+        run: npm ci
+      - name: Typecheck website
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run check
       - name: Build static website
         working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
-      - name: Verify generated HTML output
+      - name: Verify generated build output
         working-directory: website
         run: |
           test -s dist/index.html
+          test -s dist/guide/index.html
           test -s dist/changelog/index.html
-          test -s dist/styles.css
-          test -s dist/app.js
+          test -s dist/meta.json
           test -s dist/assets/icon-512.png
+          find dist/assets -maxdepth 1 -name '*.css' -size +0c | grep -q .
+          find dist/assets -maxdepth 1 -name '*.js' -size +0c | grep -q .

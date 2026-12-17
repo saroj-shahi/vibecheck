@@ -9,7 +9,7 @@
     "dev": "node scripts/sync-data.mjs && vite --host 127.0.0.1 --port 4321",
     "build": "node scripts/sync-data.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4321",
-    "check": "tsc --noEmit"
+    "check": "node scripts/sync-data.mjs && tsc --noEmit"
   },
   "dependencies": {
     "framer-motion": "^12.23.24",
