@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderHomePage, renderChangelogPage } from '../src/templates.mjs';
+import { renderHomePage, renderChangelogPage, renderGuidePage } from '../src/templates.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteDir = path.resolve(__dirname, '..');
@@ -252,10 +252,17 @@ async function main() {
     starsCount,
     releases,
   });
+  const guideHtml = renderGuidePage({
+    meta,
+    starsCount,
+    modules,
+  });
 
   fs.writeFileSync(path.join(distDir, 'index.html'), homeHtml, 'utf8');
   fs.mkdirSync(path.join(distDir, 'changelog'), { recursive: true });
   fs.writeFileSync(path.join(distDir, 'changelog', 'index.html'), changelogHtml, 'utf8');
+  fs.mkdirSync(path.join(distDir, 'guide'), { recursive: true });
+  fs.writeFileSync(path.join(distDir, 'guide', 'index.html'), guideHtml, 'utf8');
 
   fs.copyFileSync(path.join(websiteDir, 'src', 'styles.css'), path.join(distDir, 'styles.css'));
   fs.copyFileSync(path.join(websiteDir, 'src', 'app.js'), path.join(distDir, 'app.js'));

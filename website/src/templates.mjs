@@ -1,3 +1,5 @@
+import { GUIDE_CATEGORIES, GUIDE_CHAPTERS, KEYBOARD_SHORTCUTS } from './guide-data.mjs';
+
 export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -202,7 +204,8 @@ function renderAmbientBackdrop() {
 
 function renderNavbar({ meta, starsCount, activeRoute }) {
   const isChangelog = activeRoute === '/changelog';
-  const homePrefix = isChangelog ? '/' : '';
+  const isGuide = activeRoute === '/guide';
+  const homePrefix = activeRoute === '/' ? '' : '/';
   const docsUrl = `https://github.com/${escapeHtml(meta.repo)}#readme`;
   const starsText = typeof starsCount === 'number' && starsCount > 0
     ? starsCount.toLocaleString('en-US')
@@ -217,6 +220,7 @@ function renderNavbar({ meta, starsCount, activeRoute }) {
 
     <div class="nav-links">
       <a class="nav-link" href="${homePrefix}#features">Features</a>
+      <a class="nav-link" href="/guide"${isGuide ? ' aria-current="page"' : ''}>Guide</a>
       <a class="nav-link" href="/changelog"${isChangelog ? ' aria-current="page"' : ''}>Changelog</a>
       <a class="nav-link" href="${docsUrl}" target="_blank" rel="noopener noreferrer">Docs</a>
     </div>
@@ -241,6 +245,7 @@ function renderNavbar({ meta, starsCount, activeRoute }) {
   </nav>
   <div id="vc-mobile-nav" class="mobile-drawer liquid-glass" data-mobile-drawer>
     <a href="${homePrefix}#features">Features</a>
+    <a href="/guide">Guide</a>
     <a href="/changelog">Changelog</a>
     <a href="${docsUrl}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
     <a href="${homePrefix}#install">Download for macOS</a>
@@ -259,6 +264,7 @@ function renderFooter({ meta }) {
       </a>
       <div class="footer-links">
         <a href="${repoUrl}" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/guide">Guide</a>
         <a href="/changelog">Changelog</a>
         <a href="${repoUrl}#readme" target="_blank" rel="noopener noreferrer">Docs</a>
         <a href="${repoUrl}/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
@@ -280,6 +286,7 @@ function renderCommandPaletteDialog({ meta }) {
     { action: 'scroll:#screenshots', title: 'Jump to Real App Screenshots', group: 'Navigate', keys: 'UI' },
     { action: 'scroll:#ecosystem', title: 'Jump to Modules & Ecosystem Matrix', group: 'Navigate', keys: '11+' },
     { action: 'scroll:#features', title: 'Jump to Interactive Bento Features', group: 'Navigate', keys: 'Demo' },
+    { action: 'goto:/guide', title: 'Open Step-by-Step Feature Guide', group: 'Page', keys: '/guide' },
     { action: 'goto:/changelog', title: 'Open Auto-Updating Changelog', group: 'Page', keys: '/changelog' },
     { action: 'open-demo', title: 'Watch 14-second walkthrough video', group: 'Media', keys: 'MP4' },
     { action: 'toggle-theme', title: 'Toggle Obsidian / Alabaster appearance', group: 'Theme', keys: '☀/☾' },
@@ -312,6 +319,19 @@ function renderCommandPaletteDialog({ meta }) {
     <span>VibeCheck Quick Jump</span>
   </div>
 </dialog>`;
+}
+
+function renderShotLightbox() {
+  return `<dialog id="vc-shot-lightbox" class="shot-lightbox" aria-labelledby="vc-lightbox-title">
+    <div class="demo-dialog__top">
+      <span id="vc-lightbox-title" style="font-family: var(--font-display); font-weight: 600;" data-lightbox-title>The Deck</span>
+      <button class="icon-glass-btn" type="button" data-close-lightbox aria-label="Close full-size screenshot">✕</button>
+    </div>
+    <div class="shot-lightbox__body">
+      <img class="shot-lightbox__img" data-lightbox-img src="/assets/deck.png" alt="VibeCheck full-size screenshot">
+      <p class="shot-lightbox__caption" data-lightbox-caption></p>
+    </div>
+  </dialog>`;
 }
 
 export function renderHomePage({ meta, starsCount, releases, featureGroups, modules, faqs }) {
@@ -692,6 +712,9 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
           <p class="section-desc">
             Every surface answers in plain English first and puts real system controls one click deeper. Try any card below.
           </p>
+          <p style="margin: 12px 0 0;">
+            <a href="/guide" style="font-size: 14px; font-weight: 600; color: var(--accent);">Read the full step-by-step feature &amp; options guide →</a>
+          </p>
         </div>
 
         <div class="bento-grid proximity-grid" data-proximity-grid>
@@ -960,16 +983,7 @@ export function renderHomePage({ meta, starsCount, releases, featureGroups, modu
     </video>
   </dialog>
 
-  <dialog id="vc-shot-lightbox" class="shot-lightbox" aria-labelledby="vc-lightbox-title">
-    <div class="demo-dialog__top">
-      <span id="vc-lightbox-title" style="font-family: var(--font-display); font-weight: 600;" data-lightbox-title>The Deck</span>
-      <button class="icon-glass-btn" type="button" data-close-lightbox aria-label="Close full-size screenshot">✕</button>
-    </div>
-    <div class="shot-lightbox__body">
-      <img class="shot-lightbox__img" data-lightbox-img src="/assets/deck.png" alt="VibeCheck full-size screenshot">
-      <p class="shot-lightbox__caption" data-lightbox-caption></p>
-    </div>
-  </dialog>
+  ${renderShotLightbox()}
 
   ${renderCommandPaletteDialog({ meta })}
 
@@ -1053,6 +1067,250 @@ export function renderChangelogPage({ meta, starsCount, releases }) {
   </main>
 
   ${renderFooter({ meta })}
+  ${renderCommandPaletteDialog({ meta })}
+  <script src="/app.js" defer></script>
+</body>
+</html>`;
+}
+
+export function renderGuidePage({ meta, starsCount, modules }) {
+  const categoryLabels = Object.fromEntries(GUIDE_CATEGORIES.map((c) => [c.id, c.label]));
+  const totalChapters = GUIDE_CHAPTERS.length;
+  const groupedToc = GUIDE_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => ({
+    ...cat,
+    chapters: GUIDE_CHAPTERS.filter((ch) => ch.cat === cat.id),
+  }));
+
+  return `${renderHead({
+    title: 'Feature & Options Guide — VibeCheck',
+    description: 'Complete step-by-step guide to every VibeCheck feature, monitor, AI agent tracker, Nepali BS calendar, Keep Awake trigger, alert rule, CLI command, and Setting.',
+    canonicalPath: '/guide',
+    repo: meta.repo,
+  })}
+<body data-repo="${escapeHtml(meta.repo)}">
+  ${renderAmbientBackdrop()}
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="vc-live-status" class="sr-only" aria-live="polite"></div>
+
+  ${renderNavbar({ meta, starsCount, activeRoute: '/guide' })}
+
+  <main id="main" data-guide-root>
+    <section class="guide-hero">
+      <div class="container">
+        <div class="eyebrow-pill liquid-glass reveal-hero" style="--stagger: 0">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>Complete Handbook · v${escapeHtml(meta.version)} · ${escapeHtml(String((modules && modules.length) || 11))} Modules · macOS ${escapeHtml(meta.minMacOS)}+</span>
+        </div>
+
+        <h1 class="section-title reveal-hero" style="--stagger: 1; font-size: clamp(32px, 5vw, 54px); max-width: 780px;">
+          Step-by-step guide to every <span class="vc-gradient-text">feature &amp; option.</span>
+        </h1>
+        <p class="section-desc reveal-hero" style="--stagger: 2; max-width: 640px;">
+          Follow clear walkthroughs for the Vibe Ring, Deck cockpit, 11 monitors, AI Agents &amp; Vibe Hooks, Nepali BS Calendar, Keep Awake, plain-English alerts, and CLI tools.
+        </p>
+
+        <div class="guide-toolbar reveal-hero" style="--stagger: 3">
+          <div class="guide-search-row">
+            <div class="guide-search-wrap liquid-glass">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-subtle); flex-shrink: 0;" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="guide-search-input" type="search" placeholder="Search any feature, Setting, shortcut, or CLI flag…" data-guide-search aria-label="Search feature guide">
+              <button class="guide-search-clear" type="button" data-guide-clear hidden aria-label="Clear search">Clear</button>
+            </div>
+            <span class="guide-count tabular" data-guide-count>Showing ${escapeHtml(String(totalChapters))} of ${escapeHtml(String(totalChapters))} chapters</span>
+          </div>
+
+          <div class="seg-group" role="tablist" aria-label="Filter guide chapters" data-seg-group>
+            <span class="seg-indicator" aria-hidden="true"></span>
+            ${GUIDE_CATEGORIES.map(
+              (cat, idx) => `<button class="seg-btn" type="button" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-guide-filter="${escapeHtml(cat.id)}">${escapeHtml(cat.label)}</button>`
+            ).join('\n            ')}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <details class="faq-item liquid-glass guide-toc-mobile">
+        <summary>
+          <span>Jump to any chapter (${escapeHtml(String(totalChapters))} chapters + Shortcuts)</span>
+          ${renderChevronSvg()}
+        </summary>
+        <div class="faq-answer guide-toc-mobile__links">
+          ${GUIDE_CHAPTERS.map(
+            (ch) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}">${escapeHtml(ch.title)}</a>`
+          ).join('\n          ')}
+          <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all">Keyboard Shortcuts</a>
+        </div>
+      </details>
+
+      <div class="guide-layout">
+        <aside class="guide-toc liquid-glass" aria-label="Guide chapters">
+          ${groupedToc
+            .map(
+              (group) => `<div class="guide-toc__group">
+            <span class="guide-toc__label">${escapeHtml(group.label)}</span>
+            ${group.chapters
+              .map(
+                (ch) => `<a class="guide-toc__link" href="#${escapeHtml(ch.id)}" data-toc-link="${escapeHtml(ch.id)}" data-toc-cat="${escapeHtml(ch.cat)}">${escapeHtml(ch.title)}</a>`
+              )
+              .join('\n            ')}
+          </div>`
+            )
+            .join('\n          ')}
+          <div class="guide-toc__group">
+            <span class="guide-toc__label">Reference</span>
+            <a class="guide-toc__link" href="#shortcuts" data-toc-link="shortcuts" data-toc-cat="all">Keyboard Shortcuts</a>
+          </div>
+        </aside>
+
+        <div class="guide-content">
+          <div class="guide-empty liquid-glass" data-guide-empty hidden>
+            <h3>No matching chapters found</h3>
+            <p>Try a broader keyword such as <code>notch</code>, <code>claude</code>, <code>nepali</code>, <code>battery</code>, or reset your active filters.</p>
+            <button class="primary-cta" type="button" data-guide-reset>Reset search &amp; filters</button>
+          </div>
+
+          ${GUIDE_CHAPTERS.map((ch) => {
+            const searchHaystack = `${ch.title} ${ch.summary} ${ch.settingsPath} ${ch.keywords} ${ch.steps.map((s) => `${s.title} ${s.detail}`).join(' ')} ${ch.options.map((o) => `${o.name} ${o.path} ${o.detail}`).join(' ')}`.toLowerCase();
+            return `<article class="guide-chapter liquid-glass" id="${escapeHtml(ch.id)}" data-guide-chapter data-guide-cat="${escapeHtml(ch.cat)}" data-guide-searchtext="${escapeHtml(searchHaystack)}">
+            <header class="guide-chapter__head">
+              <div>
+                <div class="guide-chapter__kicker-row">
+                  <span class="eco-tile__badge" style="color: ${escapeHtml(ch.color)}">${escapeHtml(ch.badge)}</span>
+                  <span class="section-eyebrow" style="margin: 0;">${escapeHtml(ch.kicker)}</span>
+                </div>
+                <h2 class="guide-chapter__title">${escapeHtml(ch.title)}</h2>
+                <p class="guide-chapter__summary">${escapeHtml(ch.summary)}</p>
+              </div>
+              <div class="guide-meta-pills">
+                <span class="guide-path-pill">${escapeHtml(categoryLabels[ch.cat] || ch.cat)}</span>
+                <span class="guide-path-pill">${escapeHtml(ch.settingsPath)}</span>
+                ${ch.shortcut ? `<kbd class="keycap">${escapeHtml(ch.shortcut)}</kbd>` : ''}
+              </div>
+            </header>
+
+            ${
+              ch.shots && ch.shots.length > 0
+                ? `<div class="guide-shot-row${ch.shots.length === 1 ? ' guide-shot-row--single' : ''}">
+              ${ch.shots
+                .map(
+                  (shot) => `<button class="guide-shot-btn" type="button" data-guide-shot data-shot-src="${escapeHtml(shot.src)}" data-shot-title="${escapeHtml(shot.title)}" data-shot-tag="${escapeHtml(shot.tag)}" data-shot-alt="${escapeHtml(shot.alt)}" aria-label="Inspect full-size screenshot: ${escapeHtml(shot.title)}">
+                <div class="guide-shot-btn__stage">
+                  <img src="${escapeHtml(shot.src)}" alt="${escapeHtml(shot.alt)}" loading="lazy">
+                </div>
+                <div class="guide-shot-btn__meta">
+                  <span class="shot-card__title">${escapeHtml(shot.title)}</span>
+                  <span>${escapeHtml(shot.tag)} · Click to zoom</span>
+                </div>
+              </button>`
+                )
+                .join('\n              ')}
+            </div>`
+                : ''
+            }
+
+            <div class="guide-block">
+              <h3 class="guide-subhead">Step-by-step walkthrough</h3>
+              <ol class="guide-steps">
+                ${ch.steps
+                  .map(
+                    (step, idx) => `<li class="guide-step">
+                  <span class="guide-step__num tabular" aria-hidden="true">${escapeHtml(String(idx + 1).padStart(2, '0'))}</span>
+                  <div class="guide-step__body">
+                    <h4 class="guide-step__title">${escapeHtml(step.title)}</h4>
+                    <p class="guide-step__detail">${renderInlineMarkdown(step.detail)}</p>
+                    ${
+                      step.code
+                        ? `<div class="code-block">
+                      <div class="code-block__head">
+                        <span>${escapeHtml(step.codeLabel || 'Command')}</span>
+                        ${renderCopyButton(step.code, 'Copy')}
+                      </div>
+                      <pre><code>${escapeHtml(step.code)}</code></pre>
+                    </div>`
+                        : ''
+                    }
+                  </div>
+                </li>`
+                  )
+                  .join('\n                ')}
+              </ol>
+            </div>
+
+            <div class="guide-block">
+              <h3 class="guide-subhead">Options &amp; Settings</h3>
+              <div class="guide-options">
+                ${ch.options
+                  .map(
+                    (opt) => `<div class="guide-option-card">
+                  <div class="guide-option-card__top">
+                    <strong class="guide-option-card__name">${escapeHtml(opt.name)}</strong>
+                    <span class="guide-option-card__path">${escapeHtml(opt.path)}</span>
+                  </div>
+                  <p class="guide-option-card__detail">${renderInlineMarkdown(opt.detail)}</p>
+                </div>`
+                  )
+                  .join('\n                ')}
+              </div>
+            </div>
+
+            ${
+              ch.tip
+                ? `<div class="guide-tip">
+              <strong>Tip:</strong> <span>${renderInlineMarkdown(ch.tip)}</span>
+            </div>`
+                : ''
+            }
+          </article>`;
+          }).join('\n\n          ')}
+
+          <article class="guide-chapter liquid-glass" id="shortcuts" data-guide-shortcuts>
+            <header class="guide-chapter__head">
+              <div>
+                <div class="guide-chapter__kicker-row">
+                  <span class="eco-tile__badge" style="color: #8B6CFF">⌘</span>
+                  <span class="section-eyebrow" style="margin: 0;">Reference</span>
+                </div>
+                <h2 class="guide-chapter__title">Keyboard Shortcuts Reference</h2>
+                <p class="guide-chapter__summary">Global, Deck, and Settings keyboard shortcuts built into VibeCheck.</p>
+              </div>
+              <div class="guide-meta-pills">
+                <span class="guide-path-pill">Settings › Shortcuts</span>
+              </div>
+            </header>
+
+            <div class="guide-shortcuts-wrap">
+              <table class="guide-shortcuts-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Shortcut</th>
+                    <th scope="col">Context</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${KEYBOARD_SHORTCUTS.map(
+                    (sc) => `<tr>
+                    <td><kbd class="keycap">${escapeHtml(sc.keys)}</kbd></td>
+                    <td><span class="guide-path-pill">${escapeHtml(sc.where)}</span></td>
+                    <td>${escapeHtml(sc.does)}</td>
+                  </tr>`
+                  ).join('\n                  ')}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="guide-tip">
+              <strong>Secure Event Input:</strong> <span>Whenever another macOS app holds Secure Event Input (such as a password prompt), macOS pauses global hotkeys and the Deck shows a status pill explaining why.</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  ${renderFooter({ meta })}
+  ${renderShotLightbox()}
   ${renderCommandPaletteDialog({ meta })}
   <script src="/app.js" defer></script>
 </body>

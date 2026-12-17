@@ -464,27 +464,33 @@
     }
   }
 
+  const shotLightbox = document.getElementById('vc-shot-lightbox');
+  const lbTitle = shotLightbox?.querySelector('[data-lightbox-title]');
+  const lbImg = shotLightbox?.querySelector('[data-lightbox-img]');
+  const lbCaption = shotLightbox?.querySelector('[data-lightbox-caption]');
+
+  function openShotLightbox(shot) {
+    if (!shotLightbox || !shot) return;
+    if (lbTitle) lbTitle.textContent = shot.tag ? `${shot.title} · ${shot.tag}` : shot.title;
+    if (lbImg) {
+      lbImg.src = shot.image;
+      lbImg.alt = shot.alt || shot.title || '';
+    }
+    if (lbCaption) lbCaption.textContent = shot.alt || '';
+    shotLightbox.showModal();
+  }
+
+  shotLightbox?.querySelector('[data-close-lightbox]')?.addEventListener('click', () => shotLightbox.close());
+  shotLightbox?.addEventListener('click', (e) => {
+    if (e.target === shotLightbox) shotLightbox.close();
+  });
+
   if (Array.isArray(galleryShots) && galleryShots.length >= 3) {
     const leftShot = document.querySelector('[data-shot-card="left"]');
     const centerShot = document.querySelector('[data-shot-card="center"]');
     const rightShot = document.querySelector('[data-shot-card="right"]');
     const shotTabs = Array.from(document.querySelectorAll('[data-shot-tab]'));
-    const shotLightbox = document.getElementById('vc-shot-lightbox');
-    const lbTitle = shotLightbox?.querySelector('[data-lightbox-title]');
-    const lbImg = shotLightbox?.querySelector('[data-lightbox-img]');
-    const lbCaption = shotLightbox?.querySelector('[data-lightbox-caption]');
     let currentShotIdx = Math.max(0, galleryShots.findIndex((s) => s.id === 'deck'));
-
-    function openShotLightbox(shot) {
-      if (!shotLightbox || !shot) return;
-      if (lbTitle) lbTitle.textContent = `${shot.title} · ${shot.tag}`;
-      if (lbImg) {
-        lbImg.src = shot.image;
-        lbImg.alt = shot.alt;
-      }
-      if (lbCaption) lbCaption.textContent = shot.alt;
-      shotLightbox.showModal();
-    }
 
     function updateShotCard(card, shot) {
       if (!card || !shot) return;
@@ -552,11 +558,6 @@
         const shot = galleryShots.find((s) => s.id === shotId);
         if (shot) openShotLightbox(shot);
       });
-    });
-
-    shotLightbox?.querySelector('[data-close-lightbox]')?.addEventListener('click', () => shotLightbox.close());
-    shotLightbox?.addEventListener('click', (e) => {
-      if (e.target === shotLightbox) shotLightbox.close();
     });
   }
 
@@ -752,7 +753,123 @@
     }
   });
 
-  /* 11. Progressive GitHub stars & latest tag refresh (textContent only, cached 30m) */
+  /* 11. Step-by-Step Guide Page (filter, search, lightbox, scroll-spy) */
+  const guideRoot = document.querySelector('[data-guide-root]');
+  if (guideRoot) {
+    const guideSearch = guideRoot.querySelector('[data-guide-search]');
+    const guideClear = guideRoot.querySelector('[data-guide-clear]');
+    const guideCount = guideRoot.querySelector('[data-guide-count]');
+    const guideEmpty = guideRoot.querySelector('[data-guide-empty]');
+    const guideReset = guideRoot.querySelector('[data-guide-reset]');
+    const guideFilterTabs = Array.from(guideRoot.querySelectorAll('[data-guide-filter]'));
+    const guideChapters = Array.from(guideRoot.querySelectorAll('[data-guide-chapter]'));
+    const shortcutsCard = guideRoot.querySelector('[data-guide-shortcuts]');
+    const tocLinks = Array.from(guideRoot.querySelectorAll('[data-toc-link]'));
+    let activeCategory = 'all';
+
+    function applyGuideFilters(animate = true) {
+      const q = (guideSearch?.value ?? '').trim().toLowerCase();
+      if (guideClear) guideClear.hidden = q.length === 0;
+
+      let shownCount = 0;
+      const visibleIds = new Set();
+
+      guideChapters.forEach((chapter) => {
+        const cat = chapter.getAttribute('data-guide-cat') || '';
+        const text = chapter.getAttribute('data-guide-searchtext') || '';
+        const matchesCat = activeCategory === 'all' || cat === activeCategory;
+        const matchesQuery = !q || text.includes(q);
+        const show = matchesCat && matchesQuery;
+        chapter.hidden = !show;
+        if (show) {
+          visibleIds.add(chapter.id);
+          if (animate) pulseEase(chapter, 'is-entering', Math.min(shownCount * 24, 140));
+          shownCount += 1;
+        }
+      });
+
+      if (shortcutsCard) {
+        const scText = (shortcutsCard.textContent || '').toLowerCase();
+        const showShortcuts = (!q || scText.includes(q)) && (activeCategory === 'all' || activeCategory === 'core');
+        shortcutsCard.hidden = !showShortcuts;
+        if (showShortcuts) visibleIds.add('shortcuts');
+      }
+
+      tocLinks.forEach((link) => {
+        const targetId = link.getAttribute('data-toc-link') || '';
+        link.hidden = !visibleIds.has(targetId);
+      });
+
+      if (guideCount) {
+        guideCount.textContent = `Showing ${shownCount} of ${guideChapters.length} chapters`;
+      }
+      if (guideEmpty) {
+        guideEmpty.hidden = shownCount > 0 || Boolean(shortcutsCard && !shortcutsCard.hidden);
+      }
+    }
+
+    guideFilterTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeCategory = tab.getAttribute('data-guide-filter') || 'all';
+        guideFilterTabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+        const group = tab.closest('[data-seg-group]');
+        if (group) positionSegIndicator(group);
+        applyGuideFilters(true);
+      });
+    });
+
+    guideSearch?.addEventListener('input', () => applyGuideFilters(false));
+
+    guideClear?.addEventListener('click', () => {
+      if (guideSearch) {
+        guideSearch.value = '';
+        guideSearch.focus();
+      }
+      applyGuideFilters(true);
+    });
+
+    guideReset?.addEventListener('click', () => {
+      if (guideSearch) guideSearch.value = '';
+      activeCategory = 'all';
+      guideFilterTabs.forEach((t) => {
+        t.setAttribute('aria-selected', t.getAttribute('data-guide-filter') === 'all' ? 'true' : 'false');
+      });
+      const group = guideFilterTabs[0]?.closest('[data-seg-group]');
+      if (group) positionSegIndicator(group);
+      applyGuideFilters(true);
+    });
+
+    guideRoot.querySelectorAll('[data-guide-shot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openShotLightbox({
+          image: btn.getAttribute('data-shot-src') || '',
+          title: btn.getAttribute('data-shot-title') || '',
+          tag: btn.getAttribute('data-shot-tag') || '',
+          alt: btn.getAttribute('data-shot-alt') || '',
+        });
+      });
+    });
+
+    const spyTargets = [...guideChapters, ...(shortcutsCard ? [shortcutsCard] : [])];
+    if ('IntersectionObserver' in window && spyTargets.length > 0) {
+      const spyObserver = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible.length === 0) return;
+          const activeId = visible[0].target.id;
+          tocLinks.forEach((link) => {
+            link.classList.toggle('is-active', link.getAttribute('data-toc-link') === activeId);
+          });
+        },
+        { rootMargin: '-18% 0px -68% 0px', threshold: 0.01 }
+      );
+      spyTargets.forEach((el) => spyObserver.observe(el));
+    }
+  }
+
+  /* 12. Progressive GitHub stars & latest tag refresh (textContent only, cached 30m) */
   const repoAttr = document.body.getAttribute('data-repo');
   if (repoAttr) {
     const cacheKey = 'vc_gh_repo_v1';

@@ -7,6 +7,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
-    "check": "node --check scripts/build.mjs scripts/dev.mjs src/app.js src/templates.mjs"
+    "check": "node --check scripts/build.mjs scripts/dev.mjs src/app.js src/templates.mjs src/guide-data.mjs"
   }
 }

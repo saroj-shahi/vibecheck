@@ -129,6 +129,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`[dev] VibeCheck site preview running at http://127.0.0.1:${port}/`);
+  console.log(`[dev] Guide preview at http://127.0.0.1:${port}/guide`);
   console.log(`[dev] Changelog preview at http://127.0.0.1:${port}/changelog`);
 });
 
