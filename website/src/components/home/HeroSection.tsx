@@ -43,7 +43,13 @@ export function HeroSection({ siteData, onOpenInstall }: HeroSectionProps) {
         animate="visible"
         className="mx-auto max-w-5xl"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Atmosphere behind the hero only, full bleed, reaching up behind the nav */}
+          <span
+            aria-hidden="true"
+            className="hero-atmosphere pointer-events-none absolute left-1/2 -translate-x-1/2 w-screen -top-[200px] -bottom-[120px] -z-10"
+          />
+
           {/* Left: the promise and the actions */}
           <div className="lg:col-span-7 text-center lg:text-left">
             <motion.h1

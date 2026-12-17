@@ -54,7 +54,8 @@
   --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
   --glass-shadow-hover: 0 1px 1px rgba(0, 0, 0, 0.35), 0 24px 48px -18px rgba(0, 0, 0, 0.8);
   --glass-shadow-pill: 0 1px 1px rgba(0, 0, 0, 0.3), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
-  --canvas-light: radial-gradient(70% 50% at 50% 0%, rgba(238, 240, 245, 0.06) 0%, rgba(238, 240, 245, 0) 70%);
+  --hero-top-light: radial-gradient(55% 60% at 50% 0%, rgba(238, 240, 245, 0.11) 0%, rgba(238, 240, 245, 0.04) 40%, rgba(238, 240, 245, 0) 72%);
+  --hero-bottom-glow: radial-gradient(75% 70% at 50% 100%, rgba(61, 224, 181, 0.18) 0%, rgba(61, 224, 181, 0.07) 40%, rgba(61, 224, 181, 0) 72%);
 
   --ring-groove: #1B2030;
   --ring-groove-edge: #0A0C12;
@@ -101,7 +102,8 @@
   --glass-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 12px 32px -12px rgba(17, 24, 39, 0.12);
   --glass-shadow-hover: 0 1px 2px rgba(17, 24, 39, 0.06), 0 18px 40px -14px rgba(17, 24, 39, 0.16);
   --glass-shadow-pill: 0 1px 2px rgba(17, 24, 39, 0.06), 0 6px 16px -8px rgba(17, 24, 39, 0.12);
-  --canvas-light: radial-gradient(70% 50% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 70%);
+  --hero-top-light: radial-gradient(55% 60% at 50% 0%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.5) 40%, rgba(255, 255, 255, 0) 72%);
+  --hero-bottom-glow: radial-gradient(75% 70% at 50% 100%, rgba(9, 117, 90, 0.12) 0%, rgba(9, 117, 90, 0.04) 40%, rgba(9, 117, 90, 0) 72%);
 
   --ring-groove: #E6E9EF;
   --ring-groove-edge: #C9CED8;
@@ -129,9 +131,6 @@
     margin: 0;
     min-height: 100dvh;
     background-color: var(--bg-canvas);
-    background-image: var(--canvas-light);
-    background-repeat: no-repeat;
-    background-size: 100% 900px;
     color: var(--text-primary);
     overflow-x: clip;
     transition: background-color 240ms ease, color 240ms ease;
@@ -251,6 +250,13 @@ nav.liquid-glass {
 
 [data-theme="light"] .btn-primary-mint:hover {
   background: linear-gradient(180deg, #333C4E 0%, #1A2232 100%);
+}
+
+/* Hero atmosphere: a light from the top and a soft brand glow rising from the bottom */
+.hero-atmosphere {
+  background: var(--hero-top-light), var(--hero-bottom-glow);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
 }
 
 /* The big ring's arc length and colour tween between states */
