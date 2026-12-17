@@ -10,14 +10,12 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReleaseMarkdown } from '../components/changelog/ReleaseMarkdown';
 import { CopyPill } from '../components/ui/CopyPill';
 import { GlassSurface } from '../components/ui/GlassSurface';
-import { VibeMark } from '../components/ui/VibeMark';
 import {
   EASE_ENTER,
   HERO_CONTAINER_VARIANTS,
@@ -226,12 +224,7 @@ export function ChangelogPage({
             variants={HERO_ITEM_VARIANTS}
             className="flex justify-center"
           >
-            <GlassSurface
-              variant="pill"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
-            >
-              <VibeMark state="brand" size={14} />
-              <span>Release History · {siteData.meta.repo}</span>
+            <span className="inline-flex items-center gap-2 h-5 text-xs text-[var(--text-tertiary)]">
               {busyRefreshing ? (
                 <span className="inline-flex items-center gap-1 text-[var(--accent-primary)]">
                   <RefreshCw
@@ -241,12 +234,12 @@ export function ChangelogPage({
                   <span>Syncing</span>
                 </span>
               ) : null}
-            </GlassSurface>
+            </span>
           </motion.div>
 
           <motion.h1
             variants={HERO_ITEM_VARIANTS}
-            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
+            className="mt-2 text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
           >
             Changelog
           </motion.h1>
@@ -392,7 +385,7 @@ export function ChangelogPage({
               {/* Timeline Rail Accent */}
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute left-3 top-6 bottom-6 w-px bg-gradient-to-b from-[var(--accent-primary)]/60 via-[var(--hairline)] to-transparent"
+                className="hidden md:block absolute left-3 top-6 bottom-6 w-px bg-[var(--hairline)]"
               />
               <span
                 aria-hidden="true"
@@ -409,10 +402,6 @@ export function ChangelogPage({
                       v{siteData.meta.version}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-subtle)] border border-[var(--hairline)] text-[var(--text-secondary)]">
-                      <Sparkles
-                        className="w-3 h-3 text-[var(--accent-primary)]"
-                        aria-hidden="true"
-                      />
                       Synced from Info.plist
                     </span>
                   </div>
@@ -436,10 +425,10 @@ export function ChangelogPage({
                   {/* Key Synced Metadata Cards */}
                   <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="rounded-2xl p-3.5 border border-[var(--hairline)] bg-[var(--bg-subtle)]">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                        App Version
+                      <div className="text-[11px] font-medium text-[var(--text-tertiary)]">
+                        App version
                       </div>
-                      <div className="mt-1 text-lg font-bold font-mono text-[var(--text-primary)] tabular-nums">
+                      <div className="mt-1 text-lg font-medium font-mono text-[var(--text-primary)] tabular-nums">
                         v{siteData.meta.version}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] tabular-nums">
@@ -448,23 +437,23 @@ export function ChangelogPage({
                     </div>
 
                     <div className="rounded-2xl p-3.5 border border-[var(--hairline)] bg-[var(--bg-subtle)]">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                      <div className="text-[11px] font-medium text-[var(--text-tertiary)]">
                         Platform
                       </div>
-                      <div className="mt-1 text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                      <div className="mt-1 text-lg font-medium text-[var(--text-primary)] tabular-nums">
                         macOS {siteData.meta.minMacOS}+
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]">
-                        Apple Silicon &amp; Intel
+                        Apple Silicon and Intel
                       </div>
                     </div>
 
                     <div className="rounded-2xl p-3.5 border border-[var(--hairline)] bg-[var(--bg-subtle)]">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-                        Modules Shipped
+                      <div className="text-[11px] font-medium text-[var(--text-tertiary)]">
+                        Modules shipped
                       </div>
-                      <div className="mt-1 text-lg font-bold text-[var(--text-primary)] tabular-nums">
-                        {siteData.modules.length || 11} Native Modules
+                      <div className="mt-1 text-lg font-medium text-[var(--text-primary)] tabular-nums">
+                        {siteData.modules.length || 11} native modules
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]">
                         Open-source GPL-3.0
@@ -561,7 +550,7 @@ export function ChangelogPage({
               {/* Continuous Timeline Rail */}
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute left-[15px] top-6 bottom-6 w-px bg-gradient-to-b from-[var(--accent-primary)]/60 via-[var(--hairline)] to-transparent"
+                className="hidden md:block absolute left-[15px] top-6 bottom-6 w-px bg-[var(--hairline)]"
               />
 
               {filteredReleases.map((rel) => {

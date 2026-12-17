@@ -21,12 +21,13 @@ export interface ChapterCardProps {
   onSelectShot: (shot: GuideShot) => void;
 }
 
+const NEUTRAL_BADGE = 'text-[var(--text-secondary)] bg-[var(--bg-raised)] border-[var(--hairline)]';
+
 const BADGE_TONE_CLASSES: Record<GuideBadgeTone, string> = {
-  mint: 'text-[var(--accent-primary)] bg-[var(--accent-primary)]/12 border-[var(--accent-primary)]/25',
-  sky: 'text-[var(--accent-sky)] bg-[var(--accent-sky)]/12 border-[var(--accent-sky)]/25',
-  violet:
-    'text-[var(--accent-violet)] bg-[var(--accent-violet)]/12 border-[var(--accent-violet)]/25',
-  red: 'text-[var(--accent-cooked)] bg-[var(--accent-cooked)]/12 border-[var(--accent-cooked)]/25',
+  mint: NEUTRAL_BADGE,
+  sky: NEUTRAL_BADGE,
+  violet: NEUTRAL_BADGE,
+  red: NEUTRAL_BADGE,
 };
 
 function slugify(value: string): string {
@@ -79,7 +80,7 @@ export function ChapterCard({
               >
                 {chapter.badge}
               </span>
-              <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)] truncate">
+              <span className="text-xs font-medium text-[var(--text-tertiary)] truncate">
                 {chapter.kicker}
               </span>
             </div>
@@ -179,7 +180,7 @@ export function ChapterCard({
 
         {/* Numbered Interactive Walkthrough Steps */}
         <div className="mt-7">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.09em] text-[var(--text-tertiary)] mb-4">
+          <h3 className="text-xs font-medium text-[var(--text-tertiary)] mb-4">
             Step-by-step walkthrough
           </h3>
 
@@ -220,7 +221,7 @@ export function ChapterCard({
         {/* Options & Settings Grid */}
         {chapter.options.length > 0 ? (
           <div className="mt-7">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.09em] text-[var(--text-tertiary)] mb-3.5">
+            <h3 className="text-xs font-medium text-[var(--text-tertiary)] mb-3.5">
               Options &amp; Settings
             </h3>
 
@@ -255,7 +256,7 @@ export function ChapterCard({
               className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-[var(--text-secondary)] m-0 [overflow-wrap:anywhere]">
+            <p className="min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-secondary)] m-0 [overflow-wrap:anywhere]">
               <strong className="font-semibold text-[var(--text-primary)]">
                 Tip:{' '}
               </strong>

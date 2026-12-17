@@ -250,7 +250,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
                       <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                           <Terminal className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                          Recommended · includes the bundled <code className="font-mono">vibecheck</code> CLI
+                          Recommended, includes the bundled <code className="font-mono">vibecheck</code> CLI
                         </span>
                       </div>
 
@@ -347,7 +347,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
                           href={zipHref}
                           target="_blank"
                           rel="noreferrer"
-                          className="btn-primary-mint inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-[13px] font-semibold active:scale-[0.96]"
+                          className="btn-primary-mint inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-[13px] font-medium active:scale-[0.96]"
                         >
                           <Download className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" />
                           <span>Download VibeCheck v{siteData.meta.version} (.zip)</span>
@@ -382,12 +382,12 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
               </div>
 
               {/* Trust & System Requirements Footer */}
-              <div className="mt-5 pt-4 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--text-tertiary)]">
+              <div className="mt-5 pt-4 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
-                  <span>Apple Silicon &amp; Intel · Universal</span>
+                  <span>Universal for Apple Silicon and Intel</span>
                 </span>
-                <span>macOS {siteData.meta.minMacOS}+ · GPL-3.0 · Zero telemetry</span>
+                <span>macOS {siteData.meta.minMacOS}+, GPL-3.0, no telemetry</span>
               </div>
             </GlassSurface>
           </motion.div>

@@ -112,7 +112,7 @@ export function CodeBlock({
         </button>
       </div>
 
-      <pre className="p-4 m-0 overflow-x-auto text-[12.5px] sm:text-[13px] leading-relaxed font-mono text-[var(--text-primary)]">
+      <pre className="p-4 m-0 overflow-x-auto text-[13px] sm:text-[13px] leading-relaxed font-mono text-[var(--text-primary)]">
         <code>{code}</code>
       </pre>
     </div>

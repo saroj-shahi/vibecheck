@@ -21,7 +21,6 @@ import {
 } from '../components/guide/types';
 import { CopyPill } from '../components/ui/CopyPill';
 import { GlassSurface } from '../components/ui/GlassSurface';
-import { VibeMark } from '../components/ui/VibeMark';
 import {
   EASE_ENTER,
   HERO_CONTAINER_VARIANTS,
@@ -215,27 +214,9 @@ export function GuidePage({ siteData }: GuidePageProps) {
           animate="visible"
           className="text-center max-w-3xl mx-auto"
         >
-          <motion.div variants={HERO_ITEM_VARIANTS} className="flex justify-center">
-            <GlassSurface
-              variant="pill"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
-            >
-              <VibeMark state="vibing" size={14} />
-              <span className="tabular-nums">
-                Documentation · v{siteData.meta.version}
-              </span>
-              <span className="opacity-40" aria-hidden="true">
-                ·
-              </span>
-              <span className="tabular-nums">
-                macOS {siteData.meta.minMacOS}+
-              </span>
-            </GlassSurface>
-          </motion.div>
-
           <motion.h1
             variants={HERO_ITEM_VARIANTS}
-            className="mt-5 text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
+            className="text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
           >
             The VibeCheck guide
           </motion.h1>
@@ -244,9 +225,9 @@ export function GuidePage({ siteData }: GuidePageProps) {
             variants={HERO_ITEM_VARIANTS}
             className="mt-4 text-base sm:text-[17px] leading-relaxed text-[var(--text-secondary)] max-w-2xl mx-auto"
           >
-            Walkthroughs, settings references, and CLI workflows for the Vibe
-            Ring, Deck cockpit, system monitors, AI agents, Nepali BS calendar,
-            and Keep Awake.
+            Walkthroughs, settings references and CLI workflows for the Vibe
+            Ring, Deck cockpit, system monitors, AI agents, Nepali BS calendar
+            and Keep Awake. Version {siteData.meta.version}, for macOS {siteData.meta.minMacOS} or later.
           </motion.p>
 
           {/* Quick CLI Pill */}
@@ -443,7 +424,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                   }}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
                 >
-                  <span className="font-mono text-[11px] text-[var(--accent-violet)]">
+                  <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
                     ⌘
                   </span>
                   <span>Keyboard Shortcuts</span>
@@ -465,7 +446,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
               className="p-4 max-h-[calc(100vh-7.5rem)] overflow-y-auto"
             >
               <div className="flex items-center justify-between px-2 pb-3 mb-3 border-b border-[var(--hairline)]">
-                <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                <span className="text-xs font-medium text-[var(--text-tertiary)]">
                   Chapters
                 </span>
                 <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
@@ -476,7 +457,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
               <nav className="space-y-4">
                 {groupedToc.map((group) => (
                   <div key={group.id}>
-                    <div className="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--text-tertiary)]">
+                    <div className="px-2 mb-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">
                       {group.label}
                     </div>
                     <ul className="space-y-0.5">
@@ -492,7 +473,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                               }}
                               aria-current={isActive ? 'location' : undefined}
                               className={[
-                                'group flex items-start justify-between gap-2 px-2.5 py-2 rounded-xl text-[12.5px] leading-snug transition-colors',
+                                'group flex items-start justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] leading-snug transition-colors',
                                 isActive
                                   ? 'bg-[var(--glass-bg-hover)] text-[var(--text-primary)] font-semibold border border-[var(--hairline)]'
                                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] border border-transparent',
@@ -527,7 +508,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
 
                 {/* Reference Group */}
                 <div className="pt-2 border-t border-[var(--hairline)]">
-                  <div className="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--text-tertiary)]">
+                  <div className="px-2 mb-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">
                     Reference
                   </div>
                   <a
@@ -540,14 +521,14 @@ export function GuidePage({ siteData }: GuidePageProps) {
                       activeSectionId === 'shortcuts' ? 'location' : undefined
                     }
                     className={[
-                      'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[12.5px] transition-colors',
+                      'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] transition-colors',
                       activeSectionId === 'shortcuts'
                         ? 'bg-[var(--glass-bg-hover)] text-[var(--text-primary)] font-semibold border border-[var(--hairline)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] border border-transparent',
                     ].join(' ')}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[var(--accent-violet)]">
+                      <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
                         ⌘
                       </span>
                       <span>Keyboard Shortcuts</span>
@@ -639,10 +620,10 @@ export function GuidePage({ siteData }: GuidePageProps) {
                 <header className="pb-5 border-b border-[var(--hairline)] flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl border text-[var(--accent-violet)] bg-[var(--accent-violet)]/12 border-[var(--accent-violet)]/25">
+                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl border text-[var(--text-tertiary)] bg-[var(--bg-raised)] border-[var(--hairline)]">
                         <Command className="w-4 h-4" aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                      <span className="text-xs font-medium text-[var(--text-tertiary)]">
                         Reference
                       </span>
                     </div>
@@ -666,7 +647,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
                 <div className="mt-5 overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                      <tr className="border-b border-[var(--hairline)] text-[11px] font-medium text-[var(--text-tertiary)]">
                         <th scope="col" className="py-2.5 pr-4">
                           Shortcut
                         </th>
@@ -693,11 +674,11 @@ export function GuidePage({ siteData }: GuidePageProps) {
                             </kbd>
                           </td>
                           <td className="py-3 px-4 align-top whitespace-nowrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] border border-[var(--hairline)]">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] border border-[var(--hairline)]">
                               {sc.where}
                             </span>
                           </td>
-                          <td className="py-3 pl-4 align-top text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                          <td className="py-3 pl-4 align-top text-sm leading-relaxed text-[var(--text-secondary)]">
                             {sc.does}
                           </td>
                         </tr>
@@ -708,7 +689,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
 
                 <div className="mt-6 rounded-2xl p-4 border border-[var(--hairline)] bg-[var(--bg-subtle)] flex items-start gap-3">
                   <ShieldAlert
-                    className="w-4 h-4 text-[var(--accent-sky)] shrink-0 mt-0.5"
+                    className="w-4 h-4 text-[var(--text-tertiary)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] m-0">

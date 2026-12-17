@@ -259,7 +259,7 @@ export function ReleaseMarkdown({
             return (
               <h4
                 key={idx}
-                className="pt-1.5 text-sm font-semibold uppercase tracking-[0.06em] text-[var(--text-primary)]"
+                className="pt-1.5 text-sm font-medium text-[var(--text-primary)]"
               >
                 {renderInline(block.text, repo)}
               </h4>
@@ -306,7 +306,7 @@ export function ReleaseMarkdown({
             return (
               <blockquote
                 key={idx}
-                className="m-0 pl-4 py-1.5 border-l-2 border-[var(--accent-primary)]/50 bg-[var(--bg-subtle)] rounded-r-xl text-[13.5px] text-[var(--text-secondary)]"
+                className="m-0 pl-4 py-1.5 border-l-2 border-[var(--accent-primary)]/50 bg-[var(--bg-subtle)] rounded-r-xl text-sm text-[var(--text-secondary)]"
               >
                 {block.lines.map((line, lIdx) => (
                   <p key={lIdx} className="m-0">
