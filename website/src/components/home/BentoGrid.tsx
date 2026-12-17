@@ -1214,7 +1214,7 @@ export function BentoGrid({ siteData }: BentoGridProps) {
     <section
       id="features"
       aria-labelledby="bento-features-heading"
-      className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 sm:pt-10 scroll-mt-24"
+      className="mx-auto max-w-6xl px-4 sm:px-6 pt-20 sm:pt-28 scroll-mt-24"
     >
       <motion.div
         initial={{ opacity: 0, y: 14 }}

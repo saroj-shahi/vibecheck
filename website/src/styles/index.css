@@ -221,7 +221,18 @@ nav.liquid-glass {
   background: #1F2937;
 }
 
+/* The big ring's arc length and colour tween between states */
+.big-ring__arc {
+  transition:
+    stroke-dasharray 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .big-ring__arc {
+    transition: none;
+  }
+
   html {
     scroll-behavior: auto;
   }
