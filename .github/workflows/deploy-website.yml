@@ -1,0 +1,23 @@
+name: Deploy Website
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+jobs:
+  trigger-vercel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Vercel Deploy Hook
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "VERCEL_DEPLOY_HOOK_URL secret is not set; skipping automatic Vercel rebuild."
+            echo "To enable automatic rebuilds on release, add VERCEL_DEPLOY_HOOK_URL in repo Settings -> Secrets and variables -> Actions."
+            exit 0
+          fi
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" >/dev/null
+          echo "Triggered Vercel deploy hook."

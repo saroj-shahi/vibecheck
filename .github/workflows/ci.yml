@@ -49,3 +49,26 @@ jobs:
       - name: Typecheck Raycast integration
         working-directory: integrations/raycast
         run: npm ci && npx tsc --noEmit
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Check website scripts
+        working-directory: website
+        run: npm run check
+      - name: Build static website
+        working-directory: website
+        run: npm run build
+      - name: Verify generated HTML output
+        working-directory: website
+        run: |
+          test -s dist/index.html
+          test -s dist/changelog/index.html
+          test -s dist/styles.css
+          test -s dist/app.js
+          test -s dist/assets/icon-512.png

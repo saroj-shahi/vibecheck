@@ -1,0 +1,12 @@
+{
+  "name": "vibecheck-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Marketing site and auto-updating changelog for VibeCheck (macOS menu bar monitor)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "check": "node --check scripts/build.mjs scripts/dev.mjs src/app.js src/templates.mjs"
+  }
+}
