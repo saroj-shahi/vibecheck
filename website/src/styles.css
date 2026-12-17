@@ -53,7 +53,9 @@
   --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --container: 1120px;
 }
@@ -108,6 +110,7 @@
 
 html {
   scroll-behavior: smooth;
+  interpolate-size: allow-keywords;
   background: var(--bg);
   overflow-x: hidden;
 }
@@ -343,6 +346,66 @@ kbd {
   transform: translateY(0);
 }
 
+.reveal-on-scroll .bento-card,
+.reveal-on-scroll .trust-cell {
+  opacity: 0;
+  transform: translateY(10px);
+  transition-property: opacity, transform, border-radius, background-color, border-color, box-shadow;
+  transition-duration: 520ms, 520ms, 280ms, 260ms, 260ms, 260ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.reveal-on-scroll.is-visible .bento-card,
+.reveal-on-scroll.is-visible .trust-cell {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-on-scroll.is-visible .bento-card:nth-child(2),
+.reveal-on-scroll.is-visible .trust-cell:nth-child(2) {
+  transition-delay: 50ms, 50ms, 0ms, 0ms, 0ms, 0ms;
+}
+
+.reveal-on-scroll.is-visible .bento-card:nth-child(3),
+.reveal-on-scroll.is-visible .trust-cell:nth-child(3) {
+  transition-delay: 100ms, 100ms, 0ms, 0ms, 0ms, 0ms;
+}
+
+.reveal-on-scroll.is-visible .bento-card:nth-child(4),
+.reveal-on-scroll.is-visible .trust-cell:nth-child(4) {
+  transition-delay: 150ms, 150ms, 0ms, 0ms, 0ms, 0ms;
+}
+
+.reveal-on-scroll.is-visible .bento-card:nth-child(5) {
+  transition-delay: 200ms, 200ms, 0ms, 0ms, 0ms, 0ms;
+}
+
+.reveal-on-scroll.is-visible .bento-card:hover {
+  transform: translateY(-2px);
+  transition-delay: 0ms;
+}
+
+@keyframes vc-ease-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.is-entering {
+  animation: vc-ease-in 260ms var(--ease-out) both;
+}
+
+.vc-text-ease {
+  animation: vc-ease-in 220ms var(--ease-out) both;
+}
+
 /* ---------- Floating Glass Navbar ---------- */
 
 .site-header {
@@ -363,6 +426,9 @@ kbd {
   border-radius: 999px;
   background: var(--glass-strong);
   box-shadow: var(--shadow-pill);
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .brand-link {
@@ -973,6 +1039,9 @@ button:active .keycap {
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   color: rgba(245, 247, 255, 0.92);
   font-size: 12.5px;
+  transition-property: background-color, border-color, color;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 [data-theme="light"] .macos-bar {
@@ -1270,6 +1339,25 @@ button:active .keycap {
   font-size: 11.5px;
   color: var(--text);
   margin-bottom: 12px;
+  opacity: 1;
+  transform: translateY(0);
+  transition-property: opacity, transform, display;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.vc-awake-pill[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@starting-style {
+  .vc-awake-pill:not([hidden]) {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .vc-quick-row {
@@ -1542,6 +1630,9 @@ button:active .keycap {
   justify-content: space-between;
   gap: 20px;
   min-width: 0;
+  transition-property: transform, border-radius, background-color, border-color, box-shadow;
+  transition-duration: 280ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .bento-card:hover {
@@ -1790,6 +1881,34 @@ button:active .keycap {
   margin-top: 20px;
   border-radius: 20px;
   overflow: hidden;
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.readme-drawer::details-content,
+.faq-item::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+  transition-property: block-size, opacity, content-visibility;
+  transition-duration: 280ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.readme-drawer[open]::details-content,
+.faq-item[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+@starting-style {
+  .readme-drawer[open]::details-content,
+  .faq-item[open]::details-content {
+    block-size: 0;
+    opacity: 0;
+  }
 }
 
 .readme-drawer summary {
@@ -1861,6 +1980,9 @@ button:active .keycap {
 .trust-cell {
   padding: 20px 22px;
   border-radius: 20px;
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .trust-val {
@@ -1885,6 +2007,9 @@ button:active .keycap {
   gap: 16px;
   padding: 18px 22px;
   border-radius: 20px;
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .release-tag {
@@ -1906,6 +2031,9 @@ button:active .keycap {
   padding: 28px;
   border-radius: 24px;
   margin-bottom: 20px;
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .install-panel[hidden] {
@@ -1947,6 +2075,9 @@ button:active .keycap {
 
 .faq-item {
   border-radius: 18px;
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .faq-item summary {
@@ -2087,6 +2218,12 @@ button:active .keycap {
   color: var(--text-muted);
 }
 
+.footer-links a {
+  transition-property: color;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out);
+}
+
 .footer-links a:hover {
   color: var(--text);
 }
@@ -2113,11 +2250,44 @@ button:active .keycap {
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: var(--shadow-popover);
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition-property: opacity, transform, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.demo-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .demo-dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
 }
 
 .demo-dialog::backdrop {
   background: rgba(5, 6, 11, 0.78);
   backdrop-filter: blur(12px);
+  opacity: 0;
+  transition-property: opacity, backdrop-filter, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.demo-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .demo-dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .demo-dialog__top {
@@ -2257,11 +2427,44 @@ button:active .keycap {
   color: var(--text);
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.75);
   overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition-property: opacity, transform, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.cmdk-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .cmdk-dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
 }
 
 .cmdk-dialog::backdrop {
   background: rgba(5, 6, 11, 0.68);
   backdrop-filter: blur(8px);
+  opacity: 0;
+  transition-property: opacity, backdrop-filter, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.cmdk-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .cmdk-dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .cmdk-search-bar {
@@ -2307,7 +2510,8 @@ button:active .keycap {
   color: var(--text-muted);
   text-align: left;
   transition-property: background-color, color;
-  transition-duration: 120ms;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .cmdk-item[hidden] {
@@ -2449,6 +2653,16 @@ button:active .keycap {
   border-radius: 12px;
   outline: 1px solid rgba(255, 255, 255, 0.1);
   outline-offset: -1px;
+  opacity: 1;
+  transform: scale(1);
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.shot-card__img.is-swapping {
+  opacity: 0;
+  transform: scale(0.985);
 }
 
 .shot-card--center .shot-card__img {
@@ -2499,11 +2713,44 @@ button:active .keycap {
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: var(--shadow-popover);
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition-property: opacity, transform, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.shot-lightbox[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .shot-lightbox[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
 }
 
 .shot-lightbox::backdrop {
   background: rgba(5, 6, 11, 0.8);
   backdrop-filter: blur(12px);
+  opacity: 0;
+  transition-property: opacity, backdrop-filter, overlay, display;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+.shot-lightbox[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .shot-lightbox[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .shot-lightbox__body {
@@ -2686,6 +2933,7 @@ button:active .keycap {
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
 }
