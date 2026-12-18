@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Download, Star } from 'lucide-react';
+import { Coffee, Download, Star } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { EASE_QUICK } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -96,8 +96,19 @@ export function Navbar({
             })}
           </div>
 
-          {/* Right Actions: Live GitHub Stars + Download CTA */}
+          {/* Right Actions: Support + Live GitHub Stars + Download CTA */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <a
+              href="https://buymeacoffee.com/sarojshahi"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Buy me a coffee to support VibeCheck"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--hairline)] transition-colors"
+            >
+              <Coffee className="w-3.5 h-3.5 text-[var(--accent-mid)]" aria-hidden="true" />
+              <span>Support</span>
+            </a>
+
             <a
               href={`https://github.com/${repo}`}
               target="_blank"

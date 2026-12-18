@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Download, Github, Moon, Scale, Sun, Users } from 'lucide-react';
+import { Coffee, Download, Github, Moon, Scale, Sun, Users } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { EASE_QUICK } from '../../lib/motion';
@@ -15,6 +15,8 @@ export interface FooterProps {
 }
 
 const HOMEBREW_CMD = 'brew install --cask saroj-shahi/tap/vibecheck';
+const OWNER_URL = 'https://sarojshahi.com';
+const COFFEE_URL = 'https://buymeacoffee.com/sarojshahi';
 
 export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
   const { theme, setTheme } = useTheme();
@@ -29,7 +31,7 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
 
   return (
     <footer className="relative z-10 mt-24 sm:mt-32 pb-12 px-4 sm:px-6">
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="mx-auto max-w-6xl space-y-8">
         {/* Final minimal Liquid Glass CTA */}
         <GlassSurface
           variant="panel"
@@ -60,12 +62,25 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
                 className="h-11 w-full sm:w-auto sm:max-w-[392px]"
               />
             </div>
+
+            <p className="mt-1 text-xs sm:text-[13px] text-[var(--text-tertiary)] flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
+              <span>Free forever with no ads or tracking. If VibeCheck saves you time,</span>
+              <a
+                href={COFFEE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] font-medium hover:border-[var(--hairline-strong)] hover:bg-[var(--glass-bg-hover)] transition-colors"
+              >
+                <Coffee className="w-3.5 h-3.5 text-[var(--accent-mid)] shrink-0" aria-hidden="true" />
+                <span>Buy me a coffee</span>
+              </a>
+            </p>
           </div>
         </GlassSurface>
 
-        {/* Bottom bar: brand + links + Light/Dark toggle */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-[var(--hairline)] text-xs sm:text-[13px] text-[var(--text-secondary)]">
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2">
+        {/* Bottom bar: brand + owner credits + links + Light/Dark toggle */}
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 pt-2 border-t border-[var(--hairline)] text-xs sm:text-[13px] text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center justify-center xl:justify-start gap-x-3 gap-y-2">
             <a
               href="/"
               onClick={(e) => handleInternalLink(e, '/')}
@@ -77,9 +92,33 @@ export function Footer({ siteData, onOpenInstall, onNavigate }: FooterProps) {
             <span className="tabular-nums text-[var(--text-tertiary)]">
               v{meta.version} for macOS {meta.minMacOS}+
             </span>
+            <span className="text-[var(--text-tertiary)]" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[var(--text-tertiary)]">
+              Built by{' '}
+              <a
+                href={OWNER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors"
+              >
+                Saroj Shahi
+              </a>{' '}
+              © 2026
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <a
+              href={COFFEE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <Coffee className="w-3.5 h-3.5 text-[var(--accent-mid)]" aria-hidden="true" />
+              <span>Buy me a coffee</span>
+            </a>
             <a
               href={repoUrl}
               target="_blank"

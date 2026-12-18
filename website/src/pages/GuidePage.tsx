@@ -1,131 +1,251 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  BookOpen,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Bot,
+  Calendar,
   ChevronDown,
+  CircleDot,
+  Coffee,
   Command,
-  RotateCcw,
+  Cpu,
+  HardDrive,
+  Keyboard,
+  LayoutGrid,
+  ListTree,
+  Menu,
+  Rocket,
   Search,
-  ShieldAlert,
+  Terminal,
+  Thermometer,
   X,
+  type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChapterCard } from '../components/guide/ChapterCard';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ChapterCard,
+  getChapterHeadings,
+  slugify,
+  type TocHeading,
+} from '../components/guide/ChapterCard';
+import { DocsSearchModal } from '../components/guide/DocsSearchModal';
+import { SHORTCUTS_HEADINGS, ShortcutsArticle } from '../components/guide/ShortcutsArticle';
 import { ShotLightbox } from '../components/guide/ShotLightbox';
 import {
   GUIDE_CATEGORIES,
   GUIDE_CHAPTERS,
-  KEYBOARD_SHORTCUTS,
-  type GuideCategoryId,
   type GuideChapter,
   type GuideShot,
 } from '../components/guide/types';
-import { CopyPill } from '../components/ui/CopyPill';
-import { GlassSurface } from '../components/ui/GlassSurface';
-import {
-  EASE_ENTER,
-  HERO_CONTAINER_VARIANTS,
-  HERO_ITEM_VARIANTS,
-  EASE_QUICK,
-  VIEWPORT_ONCE,
-} from '../lib/motion';
+import { EASE_QUICK } from '../lib/motion';
 import type { SiteData } from '../types/site';
 
 export interface GuidePageProps {
   siteData: SiteData;
 }
 
-const SUGGESTED_QUERIES = ['notch', 'claude', '--json', 'nepali', 'keep awake'];
+interface ManualNavPage {
+  id: string;
+  title: string;
+  cat: string;
+  icon: LucideIcon;
+  chapter?: GuideChapter;
+}
 
-function chapterMatchesQuery(chapter: GuideChapter, query: string): boolean {
-  if (!query) return true;
-  const tokens = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (tokens.length === 0) return true;
+const PAGE_ICONS: Record<string, LucideIcon> = {
+  'getting-started': Rocket,
+  'vibe-ring': CircleDot,
+  deck: LayoutGrid,
+  'command-palette': Command,
+  'cpu-gpu': Cpu,
+  'memory-network-disk': HardDrive,
+  'sensors-battery': Thermometer,
+  'ai-agents': Bot,
+  'calendar-todo-weather': Calendar,
+  'keep-awake': Coffee,
+  alerts: Bell,
+  integrations: Terminal,
+  shortcuts: Keyboard,
+};
 
-  const haystack = [
-    chapter.title,
-    chapter.kicker,
-    chapter.summary,
-    chapter.settingsPath,
-    chapter.shortcut ?? '',
-    chapter.keywords,
-    chapter.tip ?? '',
-    ...chapter.steps.map(
-      (s) => `${s.title} ${s.detail} ${s.code ?? ''} ${s.codeLabel ?? ''}`
-    ),
-    ...chapter.options.map((o) => `${o.name} ${o.path} ${o.detail}`),
-  ]
-    .join(' ')
-    .toLowerCase();
+const DEFAULT_PAGE_ID = GUIDE_CHAPTERS[0]?.id ?? 'getting-started';
 
-  return tokens.every((token) => haystack.includes(token));
+function resolveHashTarget(rawHash: string): { pageId: string; anchorId?: string } {
+  const clean = rawHash.replace(/^#/, '').trim();
+  if (!clean) return { pageId: DEFAULT_PAGE_ID };
+
+  if (clean === 'shortcuts' || clean.startsWith('shortcuts-') || clean === 'secure-event-input') {
+    return { pageId: 'shortcuts', anchorId: clean === 'shortcuts' ? undefined : clean };
+  }
+
+  for (const ch of GUIDE_CHAPTERS) {
+    if (ch.id === clean) {
+      return { pageId: ch.id };
+    }
+    if (clean.startsWith(`${ch.id}-step-`)) {
+      return { pageId: ch.id, anchorId: clean };
+    }
+    for (const opt of ch.options) {
+      if (`opt-${slugify(opt.name)}` === clean) {
+        return { pageId: ch.id, anchorId: clean };
+      }
+    }
+  }
+
+  return { pageId: DEFAULT_PAGE_ID };
+}
+
+function scrollToAnchor(anchorId: string) {
+  let tries = 0;
+  const attempt = () => {
+    const el = document.getElementById(anchorId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (tries < 10) {
+      tries += 1;
+      window.setTimeout(attempt, 40);
+    }
+  };
+  window.requestAnimationFrame(attempt);
 }
 
 export function GuidePage({ siteData }: GuidePageProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<GuideCategoryId>('all');
-  const [activeSectionId, setActiveSectionId] = useState<string>(
-    GUIDE_CHAPTERS[0]?.id ?? 'getting-started'
-  );
+  const [activePageId, setActivePageId] = useState<string>(() => {
+    if (typeof window === 'undefined') return DEFAULT_PAGE_ID;
+    return resolveHashTarget(window.location.hash).pageId;
+  });
+  const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [selectedShot, setSelectedShot] = useState<GuideShot | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
 
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const orderedPages = useMemo<ManualNavPage[]>(() => {
+    const chapterPages: ManualNavPage[] = GUIDE_CHAPTERS.map((ch) => ({
+      id: ch.id,
+      title: ch.title,
+      cat: ch.cat,
+      icon: PAGE_ICONS[ch.id] ?? Command,
+      chapter: ch,
+    }));
+    chapterPages.push({
+      id: 'shortcuts',
+      title: 'Keyboard Shortcuts',
+      cat: 'reference',
+      icon: PAGE_ICONS.shortcuts ?? Keyboard,
+    });
+    return chapterPages;
+  }, []);
+
+  const navGroups = useMemo(() => {
+    const groups: Array<{ id: string; label: string; pages: ManualNavPage[] }> =
+      GUIDE_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => ({
+        id: cat.id,
+        label: cat.label,
+        pages: orderedPages.filter((p) => p.cat === cat.id),
+      }));
+    groups.push({
+      id: 'reference',
+      label: 'Reference',
+      pages: orderedPages.filter((p) => p.cat === 'reference'),
+    });
+    return groups.filter((g) => g.pages.length > 0);
+  }, [orderedPages]);
 
   const categoryLabels = useMemo(
     () =>
-      Object.fromEntries(
-        GUIDE_CATEGORIES.map((c) => [c.id, c.label])
-      ) as Record<GuideCategoryId, string>,
+      Object.fromEntries(GUIDE_CATEGORIES.map((c) => [c.id, c.label])) as Record<string, string>,
     []
   );
 
   const chapterNumbers = useMemo(
     () =>
       Object.fromEntries(
-        GUIDE_CHAPTERS.map((ch, idx) => [
-          ch.id,
-          String(idx + 1).padStart(2, '0'),
-        ])
+        GUIDE_CHAPTERS.map((ch, idx) => [ch.id, String(idx + 1).padStart(2, '0')])
       ) as Record<string, string>,
     []
   );
 
-  const filteredChapters = useMemo(() => {
-    return GUIDE_CHAPTERS.filter((ch) => {
-      if (activeCategory !== 'all' && ch.cat !== activeCategory) {
-        return false;
+  const currentIndex = useMemo(() => {
+    const idx = orderedPages.findIndex((p) => p.id === activePageId);
+    return idx >= 0 ? idx : 0;
+  }, [orderedPages, activePageId]);
+
+  const currentPage = orderedPages[currentIndex] ?? orderedPages[0];
+  const prevPage = currentIndex > 0 ? orderedPages[currentIndex - 1] : null;
+  const nextPage = currentIndex < orderedPages.length - 1 ? orderedPages[currentIndex + 1] : null;
+
+  const pageHeadings = useMemo<TocHeading[]>(() => {
+    if (currentPage.id === 'shortcuts') return SHORTCUTS_HEADINGS;
+    if (currentPage.chapter) return getChapterHeadings(currentPage.chapter);
+    return [];
+  }, [currentPage]);
+
+  const navigateToPage = useCallback((pageId: string, anchorId?: string) => {
+    setActivePageId(pageId);
+    setMobileNavOpen(false);
+    setMobileTocOpen(false);
+
+    const targetHash = anchorId ?? pageId;
+    const nextUrl = `/guide#${targetHash}`;
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname + window.location.hash !== nextUrl) {
+        window.history.pushState(null, '', nextUrl);
       }
-      return chapterMatchesQuery(ch, searchQuery);
-    });
-  }, [activeCategory, searchQuery]);
+      if (anchorId) {
+        scrollToAnchor(anchorId);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }, []);
 
-  const filteredShortcuts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return KEYBOARD_SHORTCUTS;
-    return KEYBOARD_SHORTCUTS.filter((sc) =>
-      `${sc.keys} ${sc.where} ${sc.does}`.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+  // Handle initial anchor on mount if URL came in with #opt-... or #chapter-step-2
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const { pageId, anchorId } = resolveHashTarget(window.location.hash);
+    setActivePageId(pageId);
+    if (anchorId) {
+      scrollToAnchor(anchorId);
+    }
+  }, []);
 
-  const groupedToc = useMemo(() => {
-    const visibleIds = new Set(filteredChapters.map((c) => c.id));
-    return GUIDE_CATEGORIES.filter((cat) => cat.id !== 'all')
-      .map((cat) => ({
-        ...cat,
-        chapters: GUIDE_CHAPTERS.filter(
-          (ch) => ch.cat === cat.id && visibleIds.has(ch.id)
-        ),
-      }))
-      .filter((group) => group.chapters.length > 0);
-  }, [filteredChapters]);
+  // Sync with browser Back/Forward and inline #chapter links
+  useEffect(() => {
+    const syncFromHash = () => {
+      const { pageId, anchorId } = resolveHashTarget(window.location.hash);
+      setActivePageId(pageId);
+      setMobileNavOpen(false);
+      setMobileTocOpen(false);
+      if (anchorId) {
+        scrollToAnchor(anchorId);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
 
-  // Global `/` shortcut to focus search, `Escape` to clear & blur when focused
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, []);
+
+  // Global ⌘K / Ctrl+K and `/` search shortcut
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (selectedShot) return;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
 
       const target = event.target as HTMLElement | null;
       const isEditable =
@@ -142,8 +262,7 @@ export function GuidePage({ siteData }: GuidePageProps) {
         !isEditable
       ) {
         event.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        setSearchOpen(true);
       }
     };
 
@@ -151,14 +270,17 @@ export function GuidePage({ siteData }: GuidePageProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedShot]);
 
-  // Scroll-spy for sticky TOC
+  // Right-rail "On this page" IntersectionObserver scroll-spy
   useEffect(() => {
-    const sectionIds = [
-      ...filteredChapters.map((ch) => ch.id),
-      'shortcuts',
-    ];
-    const elements = sectionIds
-      .map((id) => document.getElementById(id))
+    if (pageHeadings.length === 0) {
+      setActiveHeadingId('');
+      return;
+    }
+
+    setActiveHeadingId(pageHeadings[0].id);
+
+    const elements = pageHeadings
+      .map((h) => document.getElementById(h.id))
       .filter((el): el is HTMLElement => el !== null);
 
     if (elements.length === 0) return;
@@ -167,13 +289,9 @@ export function GuidePage({ siteData }: GuidePageProps) {
       (entries) => {
         const visible = entries
           .filter((entry) => entry.isIntersecting)
-          .sort(
-            (a, b) =>
-              Math.abs(a.boundingClientRect.top) -
-              Math.abs(b.boundingClientRect.top)
-          );
+          .sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
         if (visible[0]?.target?.id) {
-          setActiveSectionId(visible[0].target.id);
+          setActiveHeadingId(visible[0].target.id);
         }
       },
       {
@@ -184,534 +302,401 @@ export function GuidePage({ siteData }: GuidePageProps) {
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [filteredChapters]);
+  }, [activePageId, pageHeadings]);
 
-  const handleReset = useCallback(() => {
-    setSearchQuery('');
-    setActiveCategory('all');
-    searchInputRef.current?.focus();
-  }, []);
-
-  const handleJumpToSection = useCallback((id: string) => {
-    setActiveSectionId(id);
+  const handleJumpHeading = useCallback((headingId: string) => {
+    setActiveHeadingId(headingId);
     setMobileTocOpen(false);
-    const el = document.getElementById(id);
+    const el = document.getElementById(headingId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
 
-  const totalChapters = GUIDE_CHAPTERS.length;
-  const hasFilters = searchQuery.trim().length > 0 || activeCategory !== 'all';
-
-  return (
-    <div className="px-4 sm:px-6 pt-12 sm:pt-16 pb-20 sm:pb-28">
-      <div className="mx-auto max-w-6xl">
-        {/* Hero Header */}
-        <motion.section
-          variants={HERO_CONTAINER_VARIANTS}
-          initial="hidden"
-          animate="visible"
-          className="text-center max-w-3xl mx-auto"
-        >
-          <motion.h1
-            variants={HERO_ITEM_VARIANTS}
-            className="text-4xl sm:text-5xl md:text-[56px] font-medium headline-tight leading-[1.06] text-[var(--text-primary)]"
-          >
-            The VibeCheck guide
-          </motion.h1>
-
-          <motion.p
-            variants={HERO_ITEM_VARIANTS}
-            className="mt-4 text-base sm:text-[17px] leading-relaxed text-[var(--text-secondary)] max-w-2xl mx-auto"
-          >
-            Walkthroughs, settings references and CLI workflows for the Vibe
-            Ring, Deck cockpit, system monitors, AI agents, Nepali BS calendar
-            and Keep Awake. Version {siteData.meta.version}, for macOS {siteData.meta.minMacOS} or later.
-          </motion.p>
-
-          {/* Quick CLI Pill */}
-          <motion.div
-            variants={HERO_ITEM_VARIANTS}
-            className="mt-5 flex justify-center"
-          >
-            <CopyPill
-              command="brew install --cask saroj-shahi/tap/vibecheck"
-              label="Quick install"
-              compact
-            />
-          </motion.div>
-
-          {/* Floating Liquid Glass Search Bar */}
-          <motion.div
-            variants={HERO_ITEM_VARIANTS}
-            className="mt-7 max-w-2xl mx-auto"
-          >
-            <GlassSurface
-              variant="pill"
-              className="flex items-center gap-3 px-4 py-2.5 sm:px-5 sm:py-3"
-            >
-              <Search
-                className="w-4 h-4 text-[var(--text-tertiary)] shrink-0"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    if (searchQuery) {
-                      setSearchQuery('');
-                    } else {
-                      searchInputRef.current?.blur();
-                    }
-                  }
-                }}
-                placeholder="Search features, Settings paths, shortcuts, or CLI flags…"
-                aria-label="Search VibeCheck documentation"
-                className="w-full bg-transparent text-sm sm:text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-              />
-
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    searchInputRef.current?.focus();
-                  }}
-                  aria-label="Clear search query"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--bg-subtle)] border border-[var(--hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                  <span>Clear</span>
-                </button>
-              ) : (
-                <kbd
-                  aria-hidden="true"
-                  className="hidden sm:inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-md text-[11px] font-mono text-[var(--text-tertiary)] bg-[var(--surface-code)] border border-[var(--hairline)] shrink-0"
-                >
-                  /
-                </kbd>
-              )}
-            </GlassSurface>
-
-            <div
-              className="mt-2.5 flex items-center justify-between px-2 text-xs text-[var(--text-tertiary)]"
-              aria-live="polite"
-            >
-              <span className="tabular-nums">
-                Showing{' '}
-                <strong className="font-semibold text-[var(--text-secondary)]">
-                  {filteredChapters.length}
-                </strong>{' '}
-                of {totalChapters} chapters
-              </span>
-              {hasFilters ? (
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline cursor-pointer font-medium"
-                >
-                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  Reset filters
-                </button>
-              ) : (
-                <span className="hidden sm:inline">
-                  Press <kbd className="font-mono">/</kbd> to search ·{' '}
-                  <kbd className="font-mono">Esc</kbd> to clear
-                </span>
-              )}
-            </div>
-          </motion.div>
-        </motion.section>
-
-        {/* Category Filter Bar with Shared-Layout Liquid Glass Pill */}
-        <div className="mt-8 sm:mt-10 flex justify-center">
-          <div className="max-w-full overflow-x-auto pb-1">
-            <GlassSurface
-              variant="pill"
-              role="tablist"
-              aria-label="Filter guide chapters by category"
-              className="inline-flex items-center gap-1 p-1.5"
-            >
-              {GUIDE_CATEGORIES.map((cat) => {
-                const isSelected = activeCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveCategory(cat.id)}
+  const renderSidebarNav = () => (
+    <nav aria-label="Manual navigation" className="space-y-5">
+      {navGroups.map((group) => (
+        <div key={group.id}>
+          <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+            {group.label}
+          </div>
+          <ul className="m-0 p-0 list-none space-y-0.5 border-l border-[var(--hairline)] ml-2.5 pl-2">
+            {group.pages.map((page) => {
+              const Icon = page.icon;
+              const isActive = page.id === activePageId;
+              return (
+                <li key={page.id}>
+                  <a
+                    href={`#${page.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateToPage(page.id);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
                     className={[
-                      'relative px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-                      isSelected
-                        ? 'text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      'group flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] leading-snug transition-colors',
+                      isActive
+                        ? 'bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] font-medium'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]',
                     ].join(' ')}
                   >
-                    {isSelected ? (
-                      <motion.span
-                        layoutId="guide-category-pill"
-                        transition={EASE_QUICK}
-                        className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-sm"
-                      />
-                    ) : null}
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </GlassSurface>
-          </div>
+                    <Icon
+                      className={[
+                        'w-3.5 h-3.5 shrink-0 transition-colors',
+                        isActive
+                          ? 'text-[var(--accent-primary)]'
+                          : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]',
+                      ].join(' ')}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{page.title}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         </div>
+      ))}
+    </nav>
+  );
 
-        {/* Mobile Collapsible TOC */}
-        <div className="mt-6 lg:hidden">
-          <GlassSurface variant="card" className="overflow-hidden">
+  return (
+    <div className="min-h-[calc(100dvh-5rem)]">
+      {/* Mobile Sticky Docs Bar (< lg) */}
+      <div className="lg:hidden sticky top-[72px] z-30 border-b border-[var(--hairline)] bg-[var(--nav-bg)] backdrop-blur-md">
+        <div className="mx-auto max-w-[1380px] px-4 h-12 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen((prev) => !prev);
+              setMobileTocOpen(false);
+            }}
+            aria-expanded={mobileNavOpen}
+            className="inline-flex items-center gap-2 min-w-0 text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+          >
+            {mobileNavOpen ? (
+              <X className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+            ) : (
+              <Menu className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+            )}
+            <span className="truncate">{currentPage.title}</span>
+          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setMobileTocOpen((prev) => !prev)}
-              aria-expanded={mobileTocOpen}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search manual"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--hairline)] bg-[var(--bg-elevated)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2">
-                <BookOpen
-                  className="w-4 h-4 text-[var(--accent-primary)]"
-                  aria-hidden="true"
-                />
-                <span className="tabular-nums">
-                  Jump to chapter ({filteredChapters.length} chapters + Shortcuts)
-                </span>
-              </span>
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden xs:inline">Search</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileTocOpen((prev) => !prev);
+                setMobileNavOpen(false);
+              }}
+              aria-expanded={mobileTocOpen}
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--hairline)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <ListTree className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>On this page</span>
               <ChevronDown
                 className={[
-                  'w-4 h-4 text-[var(--text-tertiary)] transition-transform duration-200',
+                  'w-3.5 h-3.5 transition-transform duration-150',
                   mobileTocOpen ? 'rotate-180' : '',
                 ].join(' ')}
                 aria-hidden="true"
               />
             </button>
-
-            {mobileTocOpen ? (
-              <nav
-                aria-label="Mobile guide table of contents"
-                className="px-3 pb-3 pt-1 border-t border-[var(--hairline)] grid grid-cols-1 sm:grid-cols-2 gap-1"
-              >
-                {filteredChapters.map((ch) => (
-                  <a
-                    key={ch.id}
-                    href={`#${ch.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleJumpToSection(ch.id);
-                    }}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
-                  >
-                    <span className="font-mono text-[11px] text-[var(--accent-primary)] tabular-nums">
-                      {chapterNumbers[ch.id]}
-                    </span>
-                    <span className="truncate">{ch.title}</span>
-                  </a>
-                ))}
-                <a
-                  href="#shortcuts"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleJumpToSection('shortcuts');
-                  }}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
-                >
-                  <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
-                    ⌘
-                  </span>
-                  <span>Keyboard Shortcuts</span>
-                </a>
-              </nav>
-            ) : null}
-          </GlassSurface>
+          </div>
         </div>
 
-        {/* Two-Column Desktop Layout */}
-        <div className="mt-8 lg:mt-10 lg:grid lg:grid-cols-[264px_minmax(0,1fr)] gap-8 items-start">
-          {/* Sticky Liquid Glass TOC Sidebar */}
-          <aside
-            aria-label="Table of contents"
-            className="hidden lg:block sticky top-24"
-          >
-            <GlassSurface
-              variant="panel"
-              className="p-4 max-h-[calc(100vh-7.5rem)] overflow-y-auto"
-            >
-              <div className="flex items-center justify-between px-2 pb-3 mb-3 border-b border-[var(--hairline)]">
-                <span className="text-xs font-medium text-[var(--text-tertiary)]">
-                  Chapters
-                </span>
-                <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
-                  {filteredChapters.length}/{totalChapters}
-                </span>
-              </div>
+        {/* Mobile Expandable Left Nav Drawer */}
+        {mobileNavOpen ? (
+          <div className="border-t border-[var(--hairline)] bg-[var(--bg-canvas)] px-4 py-4 max-h-[65vh] overflow-y-auto docs-scroll">
+            {renderSidebarNav()}
+          </div>
+        ) : null}
 
-              <nav className="space-y-4">
-                {groupedToc.map((group) => (
-                  <div key={group.id}>
-                    <div className="px-2 mb-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">
-                      {group.label}
-                    </div>
-                    <ul className="space-y-0.5">
-                      {group.chapters.map((ch) => {
-                        const isActive = activeSectionId === ch.id;
-                        return (
-                          <li key={ch.id}>
-                            <a
-                              href={`#${ch.id}`}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleJumpToSection(ch.id);
-                              }}
-                              aria-current={isActive ? 'location' : undefined}
-                              className={[
-                                'group flex items-start justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] leading-snug transition-colors',
-                                isActive
-                                  ? 'bg-[var(--glass-bg-hover)] text-[var(--text-primary)] font-semibold border border-[var(--hairline)]'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] border border-transparent',
-                              ].join(' ')}
-                            >
-                              <span className="flex items-start gap-2 min-w-0">
-                                <span
-                                  className={[
-                                    'font-mono text-[11px] tabular-nums mt-0.5 shrink-0',
-                                    isActive
-                                      ? 'text-[var(--accent-primary)]'
-                                      : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]',
-                                  ].join(' ')}
-                                >
-                                  {chapterNumbers[ch.id]}
-                                </span>
-                                <span className="line-clamp-2">{ch.title}</span>
-                              </span>
-
-                              {ch.shortcut && ch.shortcut.length <= 8 ? (
-                                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-code)] text-[var(--text-tertiary)] shrink-0 mt-0.5">
-                                  {ch.shortcut}
-                                </kbd>
-                              ) : null}
-                            </a>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-
-                {/* Reference Group */}
-                <div className="pt-2 border-t border-[var(--hairline)]">
-                  <div className="px-2 mb-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">
-                    Reference
-                  </div>
+        {/* Mobile Expandable On-This-Page Menu */}
+        {mobileTocOpen && pageHeadings.length > 0 ? (
+          <div className="border-t border-[var(--hairline)] bg-[var(--bg-canvas)] px-4 py-3 max-h-[50vh] overflow-y-auto docs-scroll">
+            <ul className="m-0 p-0 list-none space-y-1">
+              {pageHeadings.map((h) => (
+                <li key={h.id}>
                   <a
-                    href="#shortcuts"
+                    href={`#${h.id}`}
                     onClick={(e) => {
                       e.preventDefault();
-                      handleJumpToSection('shortcuts');
+                      handleJumpHeading(h.id);
                     }}
-                    aria-current={
-                      activeSectionId === 'shortcuts' ? 'location' : undefined
-                    }
                     className={[
-                      'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] transition-colors',
-                      activeSectionId === 'shortcuts'
-                        ? 'bg-[var(--glass-bg-hover)] text-[var(--text-primary)] font-semibold border border-[var(--hairline)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] border border-transparent',
+                      'block py-1.5 text-xs transition-colors',
+                      h.level === 3 ? 'pl-3' : '',
+                      activeHeadingId === h.id
+                        ? 'text-[var(--accent-primary)] font-medium'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                     ].join(' ')}
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
-                        ⌘
-                      </span>
-                      <span>Keyboard Shortcuts</span>
-                    </span>
-                    <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
-                      {KEYBOARD_SHORTCUTS.length}
-                    </span>
+                    {h.label}
                   </a>
-                </div>
-              </nav>
-            </GlassSurface>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
+      {/* 3-Column Raycast Manual Desktop Shell */}
+      <div className="mx-auto max-w-[1380px] px-4 sm:px-6 pt-6 sm:pt-8 pb-20 sm:pb-28">
+        <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_216px] lg:gap-10 xl:gap-12 items-start">
+          {/* Left Sticky Navigation Sidebar */}
+          <aside
+            aria-label="Manual sidebar"
+            className="hidden lg:flex flex-col sticky top-24 max-h-[calc(100vh-7rem)]"
+          >
+            {/* Sidebar ⌘K Search Trigger */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg-elevated)]/80 hover:border-[var(--hairline-strong)] hover:bg-[var(--bg-raised)]/60 text-[13px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--text-tertiary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">Search manual…</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 rounded-md text-[10.5px] font-mono bg-[var(--surface-code)] border border-[var(--hairline)] text-[var(--text-tertiary)] shrink-0">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Scrollable Navigation Tree */}
+            <div className="mt-5 flex-1 overflow-y-auto docs-scroll pr-1">
+              {renderSidebarNav()}
+            </div>
+
+            {/* Compact Version Footer */}
+            <div className="mt-4 pt-3 border-t border-[var(--hairline)] flex items-center justify-between px-2 text-[11.5px] text-[var(--text-tertiary)] shrink-0">
+              <span>VibeCheck v{siteData.meta.version}</span>
+              <span>macOS {siteData.meta.minMacOS}+</span>
+            </div>
           </aside>
 
-          {/* Main Chapters Column */}
-          <div className="min-w-0 space-y-6">
-            {filteredChapters.length === 0 ? (
-              <GlassSurface
-                variant="card"
-                className="p-8 sm:p-10 text-center"
+          {/* Center Main Prose Column */}
+          <div className="min-w-0 max-w-[760px] w-full mx-auto">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={currentPage.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={EASE_QUICK}
               >
-                <div className="mx-auto w-12 h-12 rounded-2xl border border-[var(--hairline)] bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--text-tertiary)]">
-                  <Search className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <h2 className="mt-4 text-xl font-medium headline-tight text-[var(--text-primary)]">
-                  No matching chapters found
-                </h2>
-                <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-md mx-auto">
-                  Nothing matched{' '}
-                  <span className="font-mono text-[var(--text-primary)]">
-                    &ldquo;{searchQuery}&rdquo;
-                  </span>
-                  {activeCategory !== 'all'
-                    ? ` in ${categoryLabels[activeCategory]}`
-                    : ''}
-                  . Try another keyword or reset your filters.
-                </p>
-
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {SUGGESTED_QUERIES.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => {
-                        setActiveCategory('all');
-                        setSearchQuery(term);
-                      }}
-                      className="px-3 py-1.5 rounded-full text-xs font-mono border border-[var(--hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] transition-colors cursor-pointer"
-                    >
-                      {term}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="btn-primary-mint inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
-                  >
-                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                    Reset search &amp; filters
-                  </button>
-                </div>
-              </GlassSurface>
-            ) : (
-              filteredChapters.map((chapter) => (
-                <ChapterCard
-                  key={chapter.id}
-                  chapter={chapter}
-                  chapterNumber={chapterNumbers[chapter.id] ?? '00'}
-                  categoryLabel={categoryLabels[chapter.cat]}
-                  repo={siteData.meta.repo}
-                  onSelectShot={setSelectedShot}
-                />
-              ))
-            )}
-
-            {/* Dedicated Keyboard Shortcuts Reference Matrix */}
-            <motion.section
-              id="shortcuts"
-              aria-labelledby="shortcuts-heading"
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={VIEWPORT_ONCE}
-              transition={EASE_ENTER}
-              className="scroll-mt-24"
-            >
-              <GlassSurface variant="card" className="p-5 sm:p-7 md:p-8">
-                <header className="pb-5 border-b border-[var(--hairline)] flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl border text-[var(--text-tertiary)] bg-[var(--bg-raised)] border-[var(--hairline)]">
-                        <Command className="w-4 h-4" aria-hidden="true" />
-                      </span>
-                      <span className="text-xs font-medium text-[var(--text-tertiary)]">
-                        Reference
-                      </span>
-                    </div>
-                    <h2
-                      id="shortcuts-heading"
-                      className="mt-3 text-2xl sm:text-[26px] font-medium headline-tight text-[var(--text-primary)]"
-                    >
-                      Keyboard Shortcuts Reference
-                    </h2>
-                    <p className="mt-1.5 text-[14.5px] text-[var(--text-secondary)]">
-                      Global, Deck, and Settings keyboard bindings built into
-                      VibeCheck.
-                    </p>
-                  </div>
-
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[var(--bg-subtle)] border border-[var(--hairline)] text-[var(--text-secondary)]">
-                    Settings › Shortcuts
-                  </span>
-                </header>
-
-                <div className="mt-5 overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-[var(--hairline)] text-[11px] font-medium text-[var(--text-tertiary)]">
-                        <th scope="col" className="py-2.5 pr-4">
-                          Shortcut
-                        </th>
-                        <th scope="col" className="py-2.5 px-4">
-                          Context
-                        </th>
-                        <th scope="col" className="py-2.5 pl-4">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--hairline)]">
-                      {(filteredShortcuts.length > 0
-                        ? filteredShortcuts
-                        : KEYBOARD_SHORTCUTS
-                      ).map((sc) => (
-                        <tr
-                          key={sc.keys}
-                          className="hover:bg-[var(--bg-subtle)] transition-colors"
-                        >
-                          <td className="py-3 pr-4 align-top whitespace-nowrap">
-                            <kbd className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-[var(--surface-code)] border border-[var(--hairline)] text-[var(--text-primary)]">
-                              {sc.keys}
-                            </kbd>
-                          </td>
-                          <td className="py-3 px-4 align-top whitespace-nowrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] border border-[var(--hairline)]">
-                              {sc.where}
-                            </span>
-                          </td>
-                          <td className="py-3 pl-4 align-top text-sm leading-relaxed text-[var(--text-secondary)]">
-                            {sc.does}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="mt-6 rounded-2xl p-4 border border-[var(--hairline)] bg-[var(--bg-subtle)] flex items-start gap-3">
-                  <ShieldAlert
-                    className="w-4 h-4 text-[var(--text-tertiary)] shrink-0 mt-0.5"
-                    aria-hidden="true"
+                {currentPage.id === 'shortcuts' ? (
+                  <ShortcutsArticle />
+                ) : currentPage.chapter ? (
+                  <ChapterCard
+                    chapter={currentPage.chapter}
+                    chapterNumber={chapterNumbers[currentPage.chapter.id] ?? '00'}
+                    categoryLabel={categoryLabels[currentPage.chapter.cat] ?? 'Manual'}
+                    repo={siteData.meta.repo}
+                    onSelectShot={setSelectedShot}
                   />
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] m-0">
-                    <strong className="font-semibold text-[var(--text-primary)]">
-                      Secure Event Input:{' '}
-                    </strong>
-                    Whenever another macOS app holds Secure Event Input (such as
-                    a password prompt), macOS pauses global hotkeys and the Deck
-                    shows a status pill explaining why.
-                  </p>
-                </div>
-              </GlassSurface>
-            </motion.section>
+                ) : null}
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Previous / Next Pagination Cards */}
+            <nav
+              aria-label="Manual page pagination"
+              className="mt-12 pt-8 border-t border-[var(--hairline)] grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {prevPage ? (
+                <a
+                  href={`#${prevPage.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPage(prevPage.id);
+                  }}
+                  className="group flex flex-col justify-between rounded-xl border border-[var(--hairline)] bg-[var(--bg-elevated)]/55 hover:border-[var(--hairline-strong)] hover:bg-[var(--bg-elevated)] px-4 py-3.5 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-tertiary)]">
+                    <ArrowLeft
+                      className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>Previous</span>
+                  </span>
+                  <span className="mt-1 text-sm font-medium text-[var(--text-primary)] truncate">
+                    {prevPage.title}
+                  </span>
+                </a>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
+
+              {nextPage ? (
+                <a
+                  href={`#${nextPage.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPage(nextPage.id);
+                  }}
+                  className="group flex flex-col items-end justify-between text-right rounded-xl border border-[var(--hairline)] bg-[var(--bg-elevated)]/55 hover:border-[var(--hairline-strong)] hover:bg-[var(--bg-elevated)] px-4 py-3.5 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-tertiary)]">
+                    <span>Next</span>
+                    <ArrowRight
+                      className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="mt-1 text-sm font-medium text-[var(--text-primary)] truncate max-w-full">
+                    {nextPage.title}
+                  </span>
+                </a>
+              ) : null}
+            </nav>
+
+            {/* Quiet Edit Link */}
+            <div className="mt-6 flex items-center justify-between text-xs text-[var(--text-tertiary)]">
+              <span>
+                Chapter {currentIndex + 1} of {orderedPages.length}
+              </span>
+              <a
+                href={`https://github.com/${siteData.meta.repo}/blob/main/website/src/guide-data.mjs`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] transition-colors"
+              >
+                <span>Suggest an edit on GitHub</span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
+
+          {/* Right Sticky "On this page" Rail */}
+          <aside
+            aria-label="On this page"
+            className="hidden xl:block sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto docs-scroll"
+          >
+            {pageHeadings.length > 0 ? (
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] mb-2.5">
+                  On this page
+                </div>
+                <ul className="m-0 p-0 list-none border-l border-[var(--hairline)] space-y-0.5">
+                  {pageHeadings.map((heading) => {
+                    const isActive = activeHeadingId === heading.id;
+                    return (
+                      <li key={heading.id}>
+                        <a
+                          href={`#${heading.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleJumpHeading(heading.id);
+                          }}
+                          aria-current={isActive ? 'location' : undefined}
+                          className={[
+                            'block py-1 text-[12.5px] leading-snug -ml-px border-l-2 transition-colors',
+                            heading.level === 3 ? 'pl-5' : 'pl-3',
+                            isActive
+                              ? 'border-[var(--accent-primary)] text-[var(--text-primary)] font-medium'
+                              : 'border-transparent text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]',
+                          ].join(' ')}
+                        >
+                          <span className="line-clamp-2">{heading.label}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
+            {/* Compact Resources Block */}
+            <div className="mt-7 pt-5 border-t border-[var(--hairline)] space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                Resources
+              </div>
+              <ul className="m-0 p-0 list-none space-y-1.5 text-[12.5px]">
+                <li>
+                  <a
+                    href="/changelog"
+                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>Changelog</span>
+                    <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://github.com/${siteData.meta.repo}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>GitHub repository</span>
+                    <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://github.com/${siteData.meta.repo}/blob/main/PRIVACY.md`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>Privacy Policy</span>
+                    <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://buymeacoffee.com/sarojshahi"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <Coffee className="w-3 h-3 text-[var(--accent-mid)] shrink-0" aria-hidden="true" />
+                    <span>Buy me a coffee</span>
+                    <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://sarojshahi.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>Built by Saroj Shahi</span>
+                    <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </aside>
         </div>
       </div>
 
-      {/* Click-to-zoom Screenshot Lightbox */}
-      <ShotLightbox
-        shot={selectedShot}
-        onClose={() => setSelectedShot(null)}
+      {/* Raycast-style ⌘K Manual Search Modal */}
+      <DocsSearchModal
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelect={navigateToPage}
+        activePageId={activePageId}
       />
+
+      {/* Click-to-zoom Screenshot Lightbox */}
+      <ShotLightbox shot={selectedShot} onClose={() => setSelectedShot(null)} />
     </div>
   );
 }

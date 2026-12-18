@@ -61,13 +61,13 @@ export function CodeBlock({
   return (
     <div
       className={[
-        'rounded-2xl overflow-hidden border border-[var(--hairline)] bg-[var(--surface-code)]',
+        'rounded-xl overflow-hidden border border-[var(--hairline)] bg-[var(--surface-code)]',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2 border-b border-[var(--hairline)] bg-[var(--bg-subtle)]">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2 border-b border-[var(--hairline)] bg-[var(--bg-elevated)]/60">
         <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] truncate">
           <Terminal
             className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0"

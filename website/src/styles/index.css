@@ -125,6 +125,7 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
@@ -179,10 +180,16 @@
 }
 
 .liquid-glass--popover {
-  background: var(--glass-bg-popover);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  backdrop-filter: blur(20px) saturate(140%);
+  background: rgba(18, 22, 34, 0.78);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
   border-radius: 16px;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), var(--glass-shadow);
+}
+
+[data-theme="light"] .liquid-glass--popover {
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.92), var(--glass-shadow);
 }
 
 .liquid-glass--pill {
@@ -217,7 +224,32 @@ nav.liquid-glass {
   letter-spacing: -0.02em;
 }
 
-/* Primary action: the brand mint, no glow */
+.text-hero-metallic {
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 55%, rgba(226, 232, 246, 0.72) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="light"] .text-hero-metallic {
+  background-image: none;
+  color: #0F1422;
+}
+
+.text-brand-gradient {
+  background-image: linear-gradient(135deg, #3DE0B5 0%, #36B6F2 52%, #8B6CFF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px rgba(61, 224, 181, 0.28));
+}
+
+[data-theme="light"] .text-brand-gradient {
+  background-image: linear-gradient(135deg, #068A69 0%, #0971B3 52%, #5C3FD4 100%);
+  filter: none;
+}
+
+/* Primary action: the brand mint, tactile elevation on hover */
 .btn-primary-mint {
   background: linear-gradient(180deg, #5AE8C3 0%, #34D6AB 100%);
   color: #041914;
@@ -228,11 +260,17 @@ nav.liquid-glass {
     0 8px 20px -10px rgba(0, 0, 0, 0.6);
   transition:
     filter 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-primary-mint:hover {
   background: linear-gradient(180deg, #6EEDCC 0%, #42DDB3 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 10px 28px -8px rgba(61, 224, 181, 0.45);
 }
 
 .btn-primary-mint:active {
@@ -250,24 +288,288 @@ nav.liquid-glass {
 
 [data-theme="light"] .btn-primary-mint:hover {
   background: linear-gradient(180deg, #333C4E 0%, #1A2232 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(17, 24, 39, 0.22),
+    0 12px 26px -10px rgba(17, 24, 39, 0.42);
 }
 
-/* Hero atmosphere: a light from the top and a soft brand glow rising from the bottom */
-.hero-atmosphere {
-  background: var(--hero-top-light), var(--hero-bottom-glow);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+/* Raycast-inspired volumetric diagonal beams, upward glow & fluted glass refraction */
+.raycast-hero-bg {
+  overflow: hidden;
+  background: var(--hero-top-light);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
 }
 
-/* The big ring's arc length and colour tween between states */
+.raycast-beam {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.raycast-beam::before {
+  content: '';
+  position: absolute;
+  left: -18%;
+  top: -12%;
+  width: 136%;
+  height: 92%;
+  transform: rotate(-11deg);
+  filter: blur(42px);
+}
+
+.raycast-beam--vibing {
+  background:
+    radial-gradient(56% 52% at 50% 22%, rgba(61, 224, 181, 0.16) 0%, rgba(54, 182, 242, 0.10) 42%, transparent 74%),
+    radial-gradient(64% 58% at 50% 72%, rgba(61, 224, 181, 0.22) 0%, rgba(139, 108, 255, 0.14) 44%, transparent 76%);
+}
+
+.raycast-beam--vibing::before {
+  background: linear-gradient(
+    118deg,
+    transparent 26%,
+    rgba(61, 224, 181, 0.16) 44%,
+    rgba(54, 182, 242, 0.26) 50%,
+    rgba(139, 108, 255, 0.18) 56%,
+    transparent 72%
+  );
+}
+
+.raycast-beam--mid {
+  background:
+    radial-gradient(56% 52% at 50% 22%, rgba(255, 197, 66, 0.16) 0%, rgba(245, 158, 11, 0.09) 44%, transparent 74%),
+    radial-gradient(64% 58% at 50% 72%, rgba(255, 197, 66, 0.22) 0%, rgba(245, 158, 11, 0.10) 46%, transparent 76%);
+}
+
+.raycast-beam--mid::before {
+  background: linear-gradient(
+    118deg,
+    transparent 26%,
+    rgba(255, 197, 66, 0.16) 44%,
+    rgba(255, 197, 66, 0.28) 50%,
+    rgba(245, 158, 11, 0.16) 56%,
+    transparent 72%
+  );
+}
+
+.raycast-beam--cooked {
+  background:
+    radial-gradient(56% 52% at 50% 22%, rgba(255, 94, 108, 0.18) 0%, rgba(225, 29, 72, 0.10) 44%, transparent 74%),
+    radial-gradient(64% 58% at 50% 72%, rgba(255, 94, 108, 0.24) 0%, rgba(139, 108, 255, 0.12) 48%, transparent 76%);
+}
+
+.raycast-beam--cooked::before {
+  background: linear-gradient(
+    118deg,
+    transparent 26%,
+    rgba(255, 94, 108, 0.16) 44%,
+    rgba(255, 94, 108, 0.30) 50%,
+    rgba(225, 29, 72, 0.18) 56%,
+    transparent 72%
+  );
+}
+
+[data-theme="light"] .raycast-beam--vibing {
+  background:
+    radial-gradient(58% 52% at 50% 22%, rgba(9, 117, 90, 0.10) 0%, rgba(8, 105, 158, 0.07) 44%, transparent 76%),
+    radial-gradient(64% 56% at 50% 72%, rgba(9, 117, 90, 0.12) 0%, rgba(87, 59, 201, 0.07) 48%, transparent 78%);
+}
+
+[data-theme="light"] .raycast-beam--vibing::before {
+  background: linear-gradient(
+    118deg,
+    transparent 28%,
+    rgba(61, 224, 181, 0.12) 46%,
+    rgba(54, 182, 242, 0.16) 50%,
+    rgba(139, 108, 255, 0.10) 54%,
+    transparent 70%
+  );
+}
+
+[data-theme="light"] .raycast-beam--mid {
+  background:
+    radial-gradient(58% 52% at 50% 22%, rgba(217, 119, 6, 0.11) 0%, rgba(245, 158, 11, 0.06) 46%, transparent 76%),
+    radial-gradient(64% 56% at 50% 72%, rgba(217, 119, 6, 0.12) 0%, transparent 78%);
+}
+
+[data-theme="light"] .raycast-beam--mid::before {
+  background: linear-gradient(
+    118deg,
+    transparent 28%,
+    rgba(245, 158, 11, 0.12) 46%,
+    rgba(255, 197, 66, 0.18) 50%,
+    rgba(245, 158, 11, 0.10) 54%,
+    transparent 70%
+  );
+}
+
+[data-theme="light"] .raycast-beam--cooked {
+  background:
+    radial-gradient(58% 52% at 50% 22%, rgba(196, 37, 55, 0.12) 0%, rgba(225, 29, 72, 0.06) 46%, transparent 76%),
+    radial-gradient(64% 56% at 50% 72%, rgba(196, 37, 55, 0.13) 0%, transparent 78%);
+}
+
+[data-theme="light"] .raycast-beam--cooked::before {
+  background: linear-gradient(
+    118deg,
+    transparent 28%,
+    rgba(255, 94, 108, 0.12) 46%,
+    rgba(255, 94, 108, 0.18) 50%,
+    rgba(225, 29, 72, 0.10) 54%,
+    transparent 70%
+  );
+}
+
+[data-vibe="vibing"] .raycast-beam--vibing,
+[data-vibe="mid"] .raycast-beam--mid,
+[data-vibe="cooked"] .raycast-beam--cooked {
+  opacity: 1;
+}
+
+/* Vertical fluted-glass refraction overlay */
+.raycast-flutes {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.032) 0px,
+    rgba(255, 255, 255, 0.032) 1px,
+    transparent 1px,
+    transparent 22px
+  );
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 34%, #000 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 34%, #000 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
+}
+
+[data-theme="light"] .raycast-flutes {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(17, 24, 39, 0.035) 0px,
+    rgba(17, 24, 39, 0.035) 1px,
+    transparent 1px,
+    transparent 22px
+  );
+}
+
+/* Edge-lit 1px bezel framing the unified macOS centerpiece */
+.raycast-stage-bezel {
+  position: relative;
+  padding: 1px;
+  border-radius: 23px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 255, 255, 0.08) 38%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 36px 100px -26px rgba(0, 0, 0, 0.9),
+    0 0 80px -30px rgba(61, 224, 181, 0.22);
+  transition: background 400ms ease, box-shadow 500ms ease;
+}
+
+[data-vibe="vibing"] .raycast-stage-bezel {
+  background: linear-gradient(
+    180deg,
+    rgba(114, 243, 209, 0.45) 0%,
+    rgba(54, 182, 242, 0.16) 28%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 36px 100px -26px rgba(0, 0, 0, 0.9),
+    0 0 90px -28px rgba(61, 224, 181, 0.26);
+}
+
+[data-vibe="mid"] .raycast-stage-bezel {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 197, 66, 0.48) 0%,
+    rgba(245, 158, 11, 0.16) 28%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 36px 100px -26px rgba(0, 0, 0, 0.9),
+    0 0 90px -28px rgba(255, 197, 66, 0.24);
+}
+
+[data-vibe="cooked"] .raycast-stage-bezel {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 94, 108, 0.52) 0%,
+    rgba(225, 29, 72, 0.18) 28%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 36px 100px -26px rgba(0, 0, 0, 0.9),
+    0 0 90px -28px rgba(255, 94, 108, 0.28);
+}
+
+[data-theme="light"] .raycast-stage-bezel,
+[data-theme="light"] [data-vibe="vibing"] .raycast-stage-bezel,
+[data-theme="light"] [data-vibe="mid"] .raycast-stage-bezel,
+[data-theme="light"] [data-vibe="cooked"] .raycast-stage-bezel {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(17, 24, 39, 0.12) 40%,
+    rgba(17, 24, 39, 0.14) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(17, 24, 39, 0.06),
+    0 32px 84px -26px rgba(17, 24, 39, 0.20);
+}
+
+/* Subtle thin scrollbars for sticky documentation sidebars */
+.docs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-strong) transparent;
+}
+
+.docs-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.docs-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.docs-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--hairline-strong);
+  border-radius: 9999px;
+}
+
+/* The big ring's arc, pointer, and check tween between states */
 .big-ring__arc {
   transition:
     stroke-dasharray 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    stroke 400ms cubic-bezier(0.22, 1, 0.36, 1);
+    stroke 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.big-ring__knob-pointer {
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 512px 512px;
+}
+
+.big-ring__check {
+  transition:
+    opacity 280ms ease,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 706px 325px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .big-ring__arc {
+  .big-ring__arc,
+  .big-ring__knob-pointer,
+  .big-ring__check,
+  .raycast-beam,
+  .raycast-stage-bezel {
     transition: none;
   }
 

@@ -13,7 +13,7 @@ import {
   MousePointerClick,
   Wifi,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { EASE_ENTER, EASE_QUICK } from '../../lib/motion';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -363,9 +363,16 @@ export interface MacMenuBarDemoProps {
   onStateChange?: (state: DemoVibeState) => void;
   /** Hide the built-in Vibing / Mid / Cooked switch when something else controls the state */
   hideStateSwitcher?: boolean;
+  /** Optional interactive slot rendered on the left desktop area (e.g., floating HeroRing) */
+  leftSlot?: ReactNode;
 }
 
-export function MacMenuBarDemo({ state, onStateChange, hideStateSwitcher = false }: MacMenuBarDemoProps = {}) {
+export function MacMenuBarDemo({
+  state,
+  onStateChange,
+  hideStateSwitcher = false,
+  leftSlot,
+}: MacMenuBarDemoProps = {}) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const popoverId = useId();
@@ -473,77 +480,170 @@ export function MacMenuBarDemo({ state, onStateChange, hideStateSwitcher = false
     return 'var(--accent-cooked)';
   };
 
+  const stageWallpaper = (() => {
+    if (isDark) {
+      if (vibeState === 'mid') {
+        return [
+          'radial-gradient(64% 76% at 16% 24%, rgba(255, 197, 66, 0.25) 0%, transparent 66%)',
+          'radial-gradient(58% 68% at 84% 78%, rgba(245, 158, 11, 0.22) 0%, transparent 68%)',
+          'radial-gradient(52% 60% at 62% 14%, rgba(139, 108, 255, 0.16) 0%, transparent 64%)',
+          'linear-gradient(180deg, #0D0E19 0%, #070912 100%)',
+        ].join(', ');
+      }
+      if (vibeState === 'cooked') {
+        return [
+          'radial-gradient(66% 76% at 18% 26%, rgba(255, 94, 108, 0.28) 0%, transparent 66%)',
+          'radial-gradient(58% 68% at 82% 76%, rgba(225, 29, 72, 0.24) 0%, transparent 68%)',
+          'radial-gradient(50% 60% at 64% 14%, rgba(139, 108, 255, 0.16) 0%, transparent 64%)',
+          'linear-gradient(180deg, #130B12 0%, #070810 100%)',
+        ].join(', ');
+      }
+      return [
+        'radial-gradient(66% 76% at 16% 24%, rgba(61, 224, 181, 0.26) 0%, transparent 66%)',
+        'radial-gradient(58% 70% at 84% 18%, rgba(54, 182, 242, 0.22) 0%, transparent 64%)',
+        'radial-gradient(62% 74% at 66% 88%, rgba(139, 108, 255, 0.24) 0%, transparent 68%)',
+        'linear-gradient(180deg, #090D1A 0%, #070912 100%)',
+      ].join(', ');
+    }
+
+    if (vibeState === 'mid') {
+      return [
+        'radial-gradient(62% 74% at 18% 24%, rgba(251, 191, 36, 0.30) 0%, transparent 66%)',
+        'radial-gradient(58% 68% at 82% 76%, rgba(245, 158, 11, 0.22) 0%, transparent 66%)',
+        'radial-gradient(52% 62% at 68% 18%, rgba(56, 189, 248, 0.16) 0%, transparent 64%)',
+        'linear-gradient(180deg, #F6F2EA 0%, #E7E6EE 100%)',
+      ].join(', ');
+    }
+    if (vibeState === 'cooked') {
+      return [
+        'radial-gradient(64% 74% at 20% 24%, rgba(244, 63, 94, 0.24) 0%, transparent 66%)',
+        'radial-gradient(58% 68% at 82% 76%, rgba(251, 113, 133, 0.22) 0%, transparent 66%)',
+        'radial-gradient(52% 62% at 68% 18%, rgba(167, 139, 250, 0.16) 0%, transparent 64%)',
+        'linear-gradient(180deg, #F7ECEE 0%, #EAE4EC 100%)',
+      ].join(', ');
+    }
+    return [
+      'radial-gradient(62% 74% at 18% 24%, rgba(61, 224, 181, 0.26) 0%, transparent 66%)',
+      'radial-gradient(58% 68% at 82% 20%, rgba(54, 182, 242, 0.24) 0%, transparent 64%)',
+      'radial-gradient(60% 72% at 64% 88%, rgba(139, 108, 255, 0.20) 0%, transparent 68%)',
+      'linear-gradient(180deg, #EAF0F8 0%, #DCE4F2 100%)',
+    ].join(', ');
+  })();
+
   return (
-    <div className="w-full max-w-5xl mx-auto">
-      {/* Interactive State Switcher Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 px-1">
+    <div className="w-full max-w-6xl mx-auto">
+      {/* Interactive State Switcher / Quiet Hint Bar */}
+      <div
+        className={[
+          'flex flex-col sm:flex-row items-center gap-3 mb-3.5 px-1',
+          hideStateSwitcher ? 'justify-end' : 'justify-between',
+        ].join(' ')}
+      >
         {!hideStateSwitcher ? (
-        <div
-          role="tablist"
-          aria-label="Simulate Mac health state"
-          className="liquid-glass liquid-glass--pill inline-flex items-center p-1 gap-0.5"
-        >
-          {STATE_ORDER.map((stateKey) => {
-            const selected = vibeState === stateKey;
-            return (
-              <button
-                key={stateKey}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => handleSelectState(stateKey)}
-                className={[
-                  'relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium cursor-pointer transition-colors active:scale-[0.96]',
-                  selected
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                ].join(' ')}
-              >
-                {selected ? (
-                  <motion.span
-                    layoutId="hero-vibe-state-pill"
-                    transition={EASE_QUICK}
-                    className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-sm"
+          <div
+            role="tablist"
+            aria-label="Simulate Mac health state"
+            className="liquid-glass liquid-glass--pill inline-flex items-center p-1 gap-0.5"
+          >
+            {STATE_ORDER.map((stateKey) => {
+              const selected = vibeState === stateKey;
+              return (
+                <button
+                  key={stateKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => handleSelectState(stateKey)}
+                  className={[
+                    'relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium cursor-pointer transition-colors active:scale-[0.96]',
+                    selected
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
+                >
+                  {selected ? (
+                    <motion.span
+                      layoutId="hero-vibe-state-pill"
+                      transition={EASE_QUICK}
+                      className="absolute inset-0 -z-10 rounded-full bg-[var(--glass-bg-hover)] border border-[var(--hairline)] shadow-sm"
+                    />
+                  ) : null}
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: stateDotColor(stateKey) }}
+                    aria-hidden="true"
                   />
-                ) : null}
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: stateDotColor(stateKey) }}
-                  aria-hidden="true"
-                />
-                <span>{VIBE_SCENARIOS[stateKey].label}</span>
-              </button>
-            );
-          })}
-        </div>
-        ) : (
-          <span />
-        )}
+                  <span>{VIBE_SCENARIOS[stateKey].label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         <p className="text-xs text-[var(--text-tertiary)] flex items-center gap-1.5 select-none">
           <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
-            {popoverOpen
-              ? 'Click the menu bar ring to tuck the deck away'
-              : 'Click the Vibe Ring in the menu bar to open the deck'}
+            {hideStateSwitcher
+              ? popoverOpen
+                ? 'Click the dial or menu bar ring to test states'
+                : 'Click the Vibe Ring in the menu bar to open the deck'
+              : popoverOpen
+                ? 'Click the menu bar ring to tuck the deck away'
+                : 'Click the Vibe Ring in the menu bar to open the deck'}
           </span>
         </p>
       </div>
 
-      {/* Atmospheric macOS Wallpaper-Glass Stage */}
-      <div
-        className={[
-          'relative rounded-[20px] overflow-hidden border transition-colors duration-300',
-          isDark
-            ? 'border-white/[0.12] shadow-[0_36px_96px_-28px_rgba(0,0,0,0.85)]'
-            : 'border-[#141833]/[0.10] shadow-[0_30px_80px_-28px_rgba(20,24,51,0.18)]',
-        ].join(' ')}
-        style={{
-          background: isDark
-            ? 'linear-gradient(180deg, #131826 0%, #0C0F18 100%)'
-            : 'linear-gradient(180deg, #EEF2F8 0%, #E2E7F0 100%)',
-        }}
-      >
+      {/* Edge-Lit Raycast Centerpiece Bezel */}
+      <div className="raycast-stage-bezel">
+        {/* Atmospheric macOS Wallpaper-Glass Stage */}
+        <div
+          className={[
+            'relative rounded-[22px] overflow-hidden transition-all duration-500',
+            isDark ? 'bg-[#070912]' : 'bg-[#EAF0F8]',
+          ].join(' ')}
+          style={{
+            background: stageWallpaper,
+          }}
+        >
+          {/* Aurora light curtains + subtle fluted glass refraction behind menu bar & deck */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className="absolute -top-20 -left-16 w-[460px] h-[360px] rounded-full blur-3xl opacity-45 transition-colors duration-500"
+              style={{
+                background:
+                  vibeState === 'vibing'
+                    ? 'radial-gradient(circle, rgba(61,224,181,0.34), rgba(54,182,242,0.14) 58%, transparent 76%)'
+                    : vibeState === 'mid'
+                      ? 'radial-gradient(circle, rgba(255,197,66,0.36), rgba(245,158,11,0.14) 58%, transparent 76%)'
+                      : 'radial-gradient(circle, rgba(255,94,108,0.38), rgba(225,29,72,0.14) 58%, transparent 76%)',
+              }}
+            />
+            <div
+              className="absolute -top-16 -right-12 w-[420px] h-[340px] rounded-full blur-3xl opacity-40 transition-colors duration-500"
+              style={{
+                background:
+                  vibeState === 'vibing'
+                    ? 'radial-gradient(circle, rgba(139,108,255,0.32), rgba(54,182,242,0.14) 60%, transparent 75%)'
+                    : vibeState === 'mid'
+                      ? 'radial-gradient(circle, rgba(255,197,66,0.32), rgba(245,158,11,0.12) 60%, transparent 75%)'
+                      : 'radial-gradient(circle, rgba(255,94,108,0.34), rgba(225,29,72,0.12) 60%, transparent 75%)',
+              }}
+            />
+            <span className="raycast-flutes absolute inset-0 opacity-65" />
+            <div
+              className={[
+                'hidden lg:block absolute right-14 top-20 w-[340px] h-[340px] rounded-2xl border backdrop-blur-sm opacity-30',
+                isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-[#141833]/[0.08] bg-white/30',
+              ].join(' ')}
+            >
+              <div className="flex items-center gap-1.5 px-3 py-2.5 border-b border-current/5">
+                <span className="w-2 h-2 rounded-full bg-[#FF5F57]/70" />
+                <span className="w-2 h-2 rounded-full bg-[#FEBC2E]/70" />
+                <span className="w-2 h-2 rounded-full bg-[#28C840]/70" />
+              </div>
+            </div>
+          </div>
         {/* Hyper-Realistic macOS Menu Bar Strip */}
         <div
           className={[
@@ -718,73 +818,79 @@ export function MacMenuBarDemo({ state, onStateChange, hideStateSwitcher = false
         </div>
 
         {/* Desktop Stage Canvas + Anchored Liquid Glass Deck Popover */}
-        <div className="relative min-h-[470px] sm:min-h-[500px] px-3 sm:px-6 pt-3 pb-6 flex flex-col lg:flex-row items-start justify-between gap-6">
-          {/* Quiet Desktop Ambient Context on Left (hidden on small screens when popover fills width) */}
-          <div className="hidden lg:flex flex-col justify-between self-stretch py-6 pl-4 max-w-[360px]">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11.5px] font-medium border border-[var(--hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: stateDotColor(vibeState) }}
-                  aria-hidden="true"
-                />
-                <span>
-                  {vibeState === 'vibing'
-                    ? 'Monochrome until needed'
-                    : vibeState === 'mid'
-                      ? 'Culprit badge surfaced automatically'
-                      : 'Urgent badge · one-click recovery ready'}
-                </span>
-              </div>
-
-              <h3 className="mt-4 text-2xl font-medium headline-tight text-[var(--text-primary)] leading-tight text-balance">
-                {vibeState === 'vibing'
-                  ? 'Calm on the surface. Precise one click deeper.'
-                  : vibeState === 'mid'
-                    ? 'Spot the runaway app before your fans scream.'
-                    : 'Stop leaks and stuck dev servers in one click.'}
-              </h3>
-
-              <p className="mt-2.5 text-[13.5px] leading-relaxed text-[var(--text-secondary)] text-pretty">
-                {vibeState === 'vibing'
-                  ? 'VibeCheck stays a single monochrome ring while everything is healthy—zero noisy graphs crowding your menu bar.'
-                  : vibeState === 'mid'
-                    ? 'Helper processes fold cleanly under their parent app so you see who is actually burning CPU, not a wall of PIDs.'
-                    : 'Click Stop Dev Server inside the deck to see the ring recover to Vibing with a checkmark sweep.'}
-              </p>
+        <div className="relative min-h-[520px] px-4 sm:px-7 pt-3.5 pb-7 flex flex-col lg:flex-row items-center lg:items-start justify-between gap-8">
+          {leftSlot ? (
+            <div className="w-full lg:flex-1 lg:max-w-[460px] lg:self-center lg:py-4 flex flex-col items-center">
+              {leftSlot}
             </div>
+          ) : (
+            /* Quiet Desktop Ambient Context on Left (hidden on small screens when popover fills width) */
+            <div className="hidden lg:flex flex-col justify-between self-stretch py-6 pl-4 max-w-[360px]">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11.5px] font-medium border border-[var(--hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: stateDotColor(vibeState) }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {vibeState === 'vibing'
+                      ? 'Monochrome until needed'
+                      : vibeState === 'mid'
+                        ? 'Culprit badge surfaced automatically'
+                        : 'Urgent badge · one-click recovery ready'}
+                  </span>
+                </div>
 
-            {/* Subtle Desktop Widget Peek */}
-            <GlassSurface variant="card" className="p-4 max-w-[290px]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--text-tertiary)]">
-                  Menu bar state
-                </span>
-                <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
-                  {vibeState === 'vibing' ? '310° · Mono' : vibeState === 'mid' ? '208° · Amber' : '112° · Coral'}
-                </span>
+                <h3 className="mt-4 text-2xl font-medium headline-tight text-[var(--text-primary)] leading-tight text-balance">
+                  {vibeState === 'vibing'
+                    ? 'Calm on the surface. Precise one click deeper.'
+                    : vibeState === 'mid'
+                      ? 'Spot the runaway app before your fans scream.'
+                      : 'Stop leaks and stuck dev servers in one click.'}
+                </h3>
+
+                <p className="mt-2.5 text-[13.5px] leading-relaxed text-[var(--text-secondary)] text-pretty">
+                  {vibeState === 'vibing'
+                    ? 'VibeCheck stays a single monochrome ring while everything is healthy—zero noisy graphs crowding your menu bar.'
+                    : vibeState === 'mid'
+                      ? 'Helper processes fold cleanly under their parent app so you see who is actually burning CPU, not a wall of PIDs.'
+                      : 'Click Stop Dev Server inside the deck to see the ring recover to Vibing with a checkmark sweep.'}
+                </p>
               </div>
-              <div className="mt-2.5 flex items-center gap-3">
-                <VibeMark
-                  state={vibeState}
-                  size={34}
-                  monochrome={vibeState === 'vibing'}
-                  showCheck={vibeState === 'vibing'}
-                />
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--text-primary)]">
-                    {scenario.label}
-                  </div>
-                  <div className="text-xs text-[var(--text-secondary)] truncate">
-                    {scenario.culpritBadge ? `Badge: ${scenario.culpritBadge}` : 'No badge · Quiet mode'}
+
+              {/* Subtle Desktop Widget Peek */}
+              <GlassSurface variant="card" className="p-4 max-w-[290px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-[var(--text-tertiary)]">
+                    Menu bar state
+                  </span>
+                  <span className="text-[11px] font-mono text-[var(--text-tertiary)] tabular-nums">
+                    {vibeState === 'vibing' ? '310° · Mono' : vibeState === 'mid' ? '208° · Amber' : '112° · Coral'}
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-center gap-3">
+                  <VibeMark
+                    state={vibeState}
+                    size={34}
+                    monochrome={vibeState === 'vibing'}
+                    showCheck={vibeState === 'vibing'}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
+                      {scenario.label}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)] truncate">
+                      {scenario.culpritBadge ? `Badge: ${scenario.culpritBadge}` : 'No badge · Quiet mode'}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </GlassSurface>
-          </div>
+              </GlassSurface>
+            </div>
+          )}
 
           {/* Spring-Loaded Liquid Glass VibeCheck Deck Popover */}
-          <div className="relative w-full lg:w-[392px] sm:max-w-[392px] mx-auto lg:mx-0 lg:ml-auto lg:mr-10">
+          <div className="relative w-full lg:w-[396px] sm:max-w-[396px] mx-auto lg:mx-0 lg:ml-auto lg:mr-4">
             <AnimatePresence mode="wait" initial={false}>
               {popoverOpen ? (
                 <motion.div
@@ -1141,6 +1247,7 @@ export function MacMenuBarDemo({ state, onStateChange, hideStateSwitcher = false
               )}
             </AnimatePresence>
           </div>
+        </div>
         </div>
       </div>
     </div>

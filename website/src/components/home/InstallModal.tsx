@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
+  Coffee,
   Copy,
   Download,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EASE_ENTER, EASE_QUICK } from '../../lib/motion';
 import type { SiteData } from '../../types/site';
 import { CopyPill } from '../ui/CopyPill';
@@ -128,7 +130,7 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
     copyTimerRef.current = window.setTimeout(() => setCopiedBlock(false), 1800);
   }, []);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen ? (
         <div
@@ -385,9 +387,17 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
               <div className="mt-5 pt-4 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
-                  <span>Universal for Apple Silicon and Intel</span>
+                  <span>Universal · macOS {siteData.meta.minMacOS}+ · GPL-3.0</span>
                 </span>
-                <span>macOS {siteData.meta.minMacOS}+, GPL-3.0, no telemetry</span>
+                <a
+                  href="https://buymeacoffee.com/sarojshahi"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  <Coffee className="w-3.5 h-3.5 text-[var(--accent-mid)] shrink-0" aria-hidden="true" />
+                  <span>Buy me a coffee</span>
+                </a>
               </div>
             </GlassSurface>
           </motion.div>
@@ -395,6 +405,9 @@ export function InstallModal({ isOpen, onClose, siteData }: InstallModalProps) {
       ) : null}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }
 
 export default InstallModal;
