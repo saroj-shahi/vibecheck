@@ -1,0 +1,74 @@
+name: Update Clone Metrics
+
+on:
+  schedule:
+    - cron: '15 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-clones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check TRAFFIC_TOKEN secret
+        id: token-check
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          if [ -z "$TRAFFIC_TOKEN" ]; then
+            echo "TRAFFIC_TOKEN secret is not set; skipping automatic clone metrics update."
+            echo "To enable daily updates beyond GitHub's 14-day window, create a Fine-Grained PAT with 'Administration: Read' on ${{ github.repository }} and add it as repository secret TRAFFIC_TOKEN."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout main
+        if: steps.token-check.outputs.configured == 'true'
+        uses: actions/checkout@v5
+
+      - name: Checkout badges branch
+        if: steps.token-check.outputs.configured == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: badges
+          path: .badges-branch
+
+      - name: Setup Node.js
+        if: steps.token-check.outputs.configured == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Fetch GitHub clone traffic
+        if: steps.token-check.outputs.configured == 'true'
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $TRAFFIC_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/traffic/clones" \
+            -o /tmp/clones.json
+
+      - name: Merge daily clone metrics
+        if: steps.token-check.outputs.configured == 'true'
+        run: node scripts/update-clone-metrics.mjs --input /tmp/clones.json --out-dir .badges-branch
+
+      - name: Commit and push updated badges
+        if: steps.token-check.outputs.configured == 'true'
+        working-directory: .badges-branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add clones-badge.json clones-history.json
+          if git diff --cached --quiet; then
+            echo "No clone metric changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(badges): update unique clone metrics"
+          git push origin badges

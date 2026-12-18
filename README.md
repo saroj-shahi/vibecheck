@@ -26,6 +26,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/saroj-shahi/vibecheck?style=flat-square&color=36B6F2&labelColor=141833" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-8B6CFF?style=flat-square&logo=apple&logoColor=F5F7FF&labelColor=141833" alt="macOS 14 or later">
   <a href="https://github.com/saroj-shahi/vibecheck/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/saroj-shahi/vibecheck/ci.yml?branch=main&style=flat-square&label=tests&labelColor=141833" alt="Tests"></a>
+  <a href="https://github.com/saroj-shahi/vibecheck/graphs/traffic"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/saroj-shahi/vibecheck/badges/clones-badge.json&style=flat-square" alt="Unique clones"></a>
   <a href="https://buymeacoffee.com/sarojshahi"><img src="https://img.shields.io/badge/Buy_me_a_coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=141833&labelColor=F5F7FF" alt="Buy me a coffee to support VibeCheck"></a>
 </p>
 
